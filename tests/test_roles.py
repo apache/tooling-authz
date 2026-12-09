@@ -114,3 +114,21 @@ def test_a_dropped_role_leaves_what_somebody_chairs() -> None:
     roles = Roles(Holdings({"bt": Holding(roles=frozenset({Role.PMC_CHAIR}), chairs=frozenset({"arbustum"}))}))
 
     assert roles.without({Role.PMC_CHAIR}).is_pmc_chair_of("bt", "arbustum")
+
+
+def test_the_values_of_the_roles_are_those_services_store() -> None:
+    """A service keeps a role by its value - the Board Agenda Tool keeps the roles a session dropped, and its test
+    login takes them in `?roles=` - so a renamed member or a new value is a change every service must make too.
+    Change this list only together with them."""
+    assert [role.value for role in Role] == [
+        "emeritus_member",
+        "asf_member",
+        "committee_member",
+        "pmc_chair",
+        "secretary",
+        "officer",
+        "president",
+        "director",
+        "board_chair",
+        "admin",
+    ]
