@@ -28,6 +28,9 @@ test = [
     "pytest-xdist>=3.8",
 ]
 dev = [
+    # the kit's cognitive meter has complexipy write its json to /dev/stdout, which 9.x refuses: the 6.x of the
+    # services until the kit reads it another way
+    "complexipy>=6.2.0,<7",
     "pyright>=1.1.411,<2",
     "prek>=0.4.0,<0.5",
     "ruff>=0.15.20",
