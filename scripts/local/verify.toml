@@ -1,7 +1,6 @@
 # The stages of the local gate (`make verify`), as scripts/ci/verify.py reads them. Its docstring has the format.
 #
-# A library: the hooks and the tests. No frontend, no behaviour record, and no quality ratchet yet - it measures
-# app/, scripts/ and server.py (scripts/ci/quality_meters.py): here only the kit's own scripts, none of src/.
+# A library: the hooks, the tests and the quality ratchet. No frontend and no behaviour record.
 
 [[stages]]
 # the hooks lint every file, the Makefile among them
@@ -11,3 +10,24 @@ reads_makefile = true
 [[stages]]
 name = "test-python"
 longest = true
+
+[extras.quality-base]
+# what `make quality-base` wrote, which `quality` compares with
+kind = "file"
+path = "state/quality-base.json"
+env = "QUALITY_BASE"
+
+[extras.python-coverage]
+# the ratchet reads the report where `make test-coverage` has left it; it is ignored by git, so the files of the
+# tree do not say when it changed
+kind = "file"
+path = "coverage.json"
+
+[extras.trailers]
+# `Quality-Allow:` is read from the messages of this branch's own commits
+kind = "trailers"
+
+[[stages]]
+# the meters read the library's code where devkit.conf says it is (DEVKIT_PACKAGE)
+name = "quality"
+extras = ["quality-base", "python-coverage", "trailers"]
