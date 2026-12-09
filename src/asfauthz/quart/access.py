@@ -76,7 +76,7 @@ async def signed_in_uid_or_abort() -> str:
 @dataclasses.dataclass(frozen=True)
 class Reader:
     """Whoever is signed in, as a route that decides for itself asks of them: the uid, and the roles they
-    hold now, less those this session dropped (#329)."""
+    hold now, less those this session dropped (apache/tooling-agenda#329)."""
 
     uid: str
     roles: Roles
@@ -111,7 +111,7 @@ def may_read_personal(reader: Reader, uid: str) -> bool:
 def role_refusal(roles: Sequence[Role], to: str) -> str:
     """ "Only users with role 'secretary' can post the minutes", for any number of roles.
 
-    Exposed because two helpers in `app/client/routes.py` do their own checking - they gate on
+    Exposed because two helpers of the Board Agenda Tool's pages do their own checking - they gate on
     a config flag first and hand the user back to their caller - and the wording should not
     fork between them and the decorator below.
     """
@@ -137,7 +137,7 @@ def require_role[**P, R](
     Innermost of a route's decorators, under any `quart_schema` ones: they inspect the
     function they wrap, and there is nothing to gain by making them inspect this instead.
 
-    It asks the registered roles (`roles()`), less the roles this session dropped (#329). A uid the
+    It asks the registered roles (`roles()`), less the roles this session dropped (apache/tooling-agenda#329). A uid the
     source does not know is refused without naming a role, as BAT's `get_user_or_abort` refuses it.
     """
 

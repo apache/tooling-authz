@@ -15,7 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-"""One service calling another in this process's name: `asfauthz.service_identity`, wired into BAT (D-2).
+"""One service calling another in this process's name: `asfauthz.service_identity`, wired into a Quart app (D-2).
 
 Each service this process runs (`Settings.hosted`) has a key pair of its own, in the state directory under
 `service-keys/`, and publishes it at `/.well-known/jwks.json` (`install`).
@@ -114,7 +114,7 @@ def acting() -> str:
 
 @dataclasses.dataclass(frozen=True)
 class Credential:
-    """What a request to `service` presents (`app.service_http.Remote.credential`): a JWT made for that request
+    """What a request to `service` presents (`service_http.Remote.credential`): a JWT made for that request
     alone, signed as the service whose code asks (`acting`). A value, so that two `Remote`s of one service
     compare equal."""
 

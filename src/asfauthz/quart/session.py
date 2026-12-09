@@ -16,9 +16,9 @@
 # under the License.
 
 """Who is signed in, as the OAuth session says: the session itself, the two decorators that ask it, and the
-roles the session has dropped (#329).
+roles the session has dropped (apache/tooling-agenda#329).
 
-What the roster says of the person is not here. BAT's pages read that through `app.utils.PageSession`,
+What the roster says of the person is not here. The Board Agenda Tool's pages read that through a session of their own,
 and a route asks it through `asfauthz.quart.access`.
 """
 
@@ -131,7 +131,7 @@ class UserSession:
     async def create(cls) -> Self:
         try:
             client_session = await session.read()
-            # BAT keeps no server-side session store, so what is read is a ClientSession or nothing
+            # with no server-side session store, what is read is a ClientSession or nothing
             return cls(client_session if isinstance(client_session, asfquart.session.ClientSession) else None)
         except ASFQuartException as ex:
             # A reader with no session: credentials asfquart takes no login by - a Basic header since 0.2,
@@ -148,7 +148,7 @@ _DROPPED_ROLES_KEY: Final[str] = "dropped_roles"
 
 
 def get_dropped_roles() -> set[Role]:
-    """The roles the current session has voluntarily dropped for testing purposes (see #329),
+    """The roles the current session has voluntarily dropped for testing purposes (see apache/tooling-agenda#329),
     stashed in the OAuth session's free-form `metadata`, so they are cleared automatically on
     logout or session expiry rather than needing separate persistence/cleanup."""
     raw_session = quart.session.get(asfquart.APP.app_id)  # pyright: ignore [reportAttributeAccessIssue]

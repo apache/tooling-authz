@@ -16,8 +16,8 @@
 # under the License.
 
 """What the modules every service shares read of the configuration of the app they run in (docs/kit-modules.md).
-Each service's app keeps its own under `EXTENSION`, an object with the members of `Settings`; BAT's is
-`app.config.AppConfig`."""
+Each service's app keeps its own under `EXTENSION`, an object with the members of `Settings`; the Board Agenda Tool's is
+`app.config.AppConfig` (apache/tooling-agenda)."""
 
 from __future__ import annotations
 
