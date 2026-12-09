@@ -27,7 +27,7 @@ import tomllib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "src" / "asfauthz"
 
-EXTRAS: dict[str, str] = {"service_identity": "tokens"}
+EXTRAS: dict[str, str] = {"service_identity": "tokens", "quart": "quart"}
 """Each subpackage that needs more than the standard library, by name, with the extra of pyproject.toml that
 installs what it needs."""
 

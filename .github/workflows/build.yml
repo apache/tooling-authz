@@ -72,7 +72,7 @@ jobs:
         run: |
           uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/extras"
           wheel="$(ls "$RUNNER_TEMP"/dist/*.whl)"
-          uv pip install --python "$RUNNER_TEMP/extras" "asfauthz[tokens] @ file://$wheel"
+          uv pip install --python "$RUNNER_TEMP/extras" "asfauthz[tokens,quart] @ file://$wheel"
           checkout="$PWD"
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/extras/bin/python" -I "$checkout/scripts/local/import_core.py" \

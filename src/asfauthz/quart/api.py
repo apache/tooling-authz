@@ -1,0 +1,154 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+"""The `API` blueprint every service's routes are on, at `/api`, and the guard in front of it.
+
+The guard comes with the blueprint: a route on it is behind `check_authorization` (a socket behind
+`check_websocket`) wherever it was added, unless it is marked `public`. A route that names the services that
+may call it lets them in without a session (`callable_by`, `asfauthz.quart.service_callers`). What the blueprint
+answers to an error is the service's own: the Board Agenda Tool attaches its handlers and templates in
+`app/api/handlers.py`.
+"""
+
+import asyncio
+import json
+from typing import TYPE_CHECKING, Any
+
+import quart
+from asfquart import base
+
+from . import same_origin, service_callers
+from .blueprint import SharedBlueprint
+from .session import UserSession, require_authorized
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable
+
+API = SharedBlueprint("api", __name__, url_prefix="/api")
+
+
+def public(func: Any) -> Any:
+    """Mark an API route open to anybody, without a session: the one way past `check_authorization`. Each
+    is a decision taken for a route that serves what is published already, and
+    tests/api/test_api_authentication.py lists them, so that another is not added unseen."""
+    func.public = True
+    return func
+
+
+def callable_by(*callers: str) -> Any:
+    """Let the services `callers` call an API route that wants no role, each with a JWT it signed
+    (`asfauthz.quart.service_callers`), as well as anyone signed in. tests/api/test_service_callers.py lists each route
+    a service may call, and which."""
+
+    def mark(func: Any) -> Any:
+        func.service_callers = frozenset(callers)
+        return func
+
+    return mark
+
+
+def callable_only_by(*callers: str) -> Any:
+    """Let the services `callers` call an API route, each with a JWT it signed, and nobody signed in: for a
+    route that answers what BAT serves no reader (`app.directory.api.groups`). `check_authorization` refuses
+    anyone else 403, before a session is read."""
+
+    def mark(func: Any) -> Any:
+        func.services_only = True
+        return callable_by(*callers)(func)
+
+    return mark
+
+
+_RUNNING: set[asyncio.Future[Any]] = set()
+"""What `to_the_end` runs, held so that a task no request awaits any longer is not collected half way."""
+
+
+async def to_the_end[T](work: Awaitable[T]) -> T:
+    """`work`, run to its end even where the request that awaits it goes away: Quart cancels a handler whose
+    client disconnects, and a reading cancelled half way has swapped in what it read without logging what
+    changed (`app.directory.audit.reread`)."""
+    task = asyncio.ensure_future(work)
+    _RUNNING.add(task)
+    task.add_done_callback(_RUNNING.discard)
+    return await asyncio.shield(task)
+
+
+def as_written(answer: object, status: int = 200) -> quart.Response:
+    """`answer` as JSON with its keys as written - null included, which a route cannot return as itself. The
+    app camel-cases every key it serialises (`convert_casing`), which a client's model does not read."""
+    return quart.Response(json.dumps(answer), status, content_type="application/json")
+
+
+@API.before_request
+async def check_authorization() -> None:
+    view = quart.current_app.view_functions.get(quart.request.endpoint or "")
+    if getattr(view, "public", False):
+        return
+    if await service_callers.caller_or_abort(view) is not None:
+        return
+    if getattr(view, "services_only", False):
+        quart.abort(403, description="only a service may call this route")
+
+    @require_authorized
+    async def check_logged_in() -> None:
+        user_session = await UserSession.create()
+
+        if not user_session.is_authenticated:
+            raise base.ASFQuartException("Not authenticated", errorcode=401)
+
+    await check_logged_in()
+
+
+@API.before_websocket
+async def check_websocket() -> None:
+    """`check_authorization`, for a socket, which Quart runs no `before_request` for: a member, a chair or
+    root, as `require_authorized` asks. And the page it is opened from, which a socket has no CORS
+    preflight to ask: a browser sends the handshake the session cookie from any page on the same site -
+    any *.apache.org host, the cookie being Lax - so one opened from another host is refused by its
+    `Origin`. Both before the handshake is accepted, so that nothing is sent and nothing received:
+    received, a frame can start a meeting or move every screen in one."""
+    if not _opened_here(quart.websocket.headers.get("Origin")):
+        quart.abort(403)
+    if not (await UserSession.create()).is_authorized:
+        quart.abort(403)
+
+
+def _opened_here(origin: str | None) -> bool:
+    """Whether a socket's `Origin` is this app (`same_origin.is_this_app`). None is a client that is not a browser,
+    which carries no cookie it was not given."""
+    return origin is None or same_origin.is_this_app(origin, quart.websocket.host)
+
+
+# This blueprint grants no cross-origin access, and a wildcard grant would open nothing either:
+# `check_authorization` is what every HTTP route here is behind, but those marked `public`, and
+# `check_websocket` what the socket is behind, which also asks for its `Origin`; a session reaches
+# them two ways.
+#
+# A session cookie is one, and a browser does not send it to a response granting `*`. The other is an
+# `Authorization` header, which `asfquart.session.read` also reads - though here neither kind opens a
+# session: the bearer-token handler refuses every token (`app/bearer_token.py`), and asfquart takes no
+# basic login unless `construct` is asked to - and which `Access-Control-Allow-Headers: *` would read
+# as an invitation to send. It is not: sending one cross-origin is preflighted, and the preflight is a
+# request to this blueprint like any other. On a route behind `check_authorization` it is refused
+# before it reaches the route, with 403 - not that check's 401, but `handle_not_authorized` in
+# app/api/handlers.py, which returns 403 whatever code it was given (#758). On a `public` route it
+# answers 200, with no `Access-Control-Allow-*` header, which a browser reads as a refusal all the
+# same. Either way the browser never sends what it was asking about.
+#
+# So a grant would describe this API as open to any page anywhere without opening it. The app's
+# own frontend is served from this origin and asks for none of it. Both legs are asserted in
+# tests/api/test_api_authentication.py rather than left as reasoning.
