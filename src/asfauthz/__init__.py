@@ -19,6 +19,6 @@
 it is, and how a Quart app checks both on a route.
 
 The core package imports nothing but the Python standard library (`tests/test_standard_library_only.py`). What
-needs more comes with an extra: `asfauthz[tokens]` for the service tokens, `asfauthz[quart]` for the Quart
+needs more will come with an extra, as it moves here: `tokens` for the service tokens, `quart` for the Quart
 integration and the client for service calls.
 """

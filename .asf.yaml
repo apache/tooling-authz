@@ -9,6 +9,11 @@ github:
     squash_commit_message: DEFAULT
     merge:   false
     rebase:  true
+  protected_branches:
+    main:
+      required_linear_history: true
+      required_pull_request_reviews:
+        required_approving_review_count: 0
   custom_subjects:
     new_pr: "[PR] {title} ({repository})"
     close_pr: "Re: [PR] {title} ({repository})"

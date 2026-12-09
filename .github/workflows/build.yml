@@ -36,8 +36,8 @@ jobs:
       - name: Run tests
         run: uv run --frozen pytest -rs
 
-  # What a service gets when it pins this repository: the package alone, with none of the groups. It builds,
-  # and the core imports with nothing but the standard library installed.
+  # What a service gets when it pins this repository: the built wheel alone, in a venv of its own, imported from
+  # outside the checkout. Every module of the core imports with nothing but the standard library installed.
   install:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -55,8 +55,14 @@ jobs:
         with:
           version-file: .tool-versions
 
-      - name: Install the package alone
-        run: uv sync --frozen --no-default-groups
+      - name: Build the wheel
+        run: uv build --wheel --out-dir "$RUNNER_TEMP/dist"
 
-      - name: Import it
-        run: uv run --frozen --no-default-groups python -I -c "import asfauthz"
+      - name: Install it alone, and import the core
+        run: |
+          uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/service"
+          uv pip install --python "$RUNNER_TEMP/service" "$RUNNER_TEMP"/dist/*.whl
+          checkout="$PWD"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/service/bin/python" -I "$checkout/scripts/local/import_core.py" \
+            "$checkout/tests/test_standard_library_only.py"

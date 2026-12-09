@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Authorization for the Apache Tooling services: roles, service tokens and their Quart integration"
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.14"
 # The core imports only the standard library (tests/test_standard_library_only.py). What needs more comes with
 # an extra, declared with the code that needs it: `tokens` for the service tokens, `quart` for the Quart
@@ -28,7 +29,7 @@ required-version = ">=0.12.2"
 default-groups = ["test", "dev"]
 
 [build-system]
-requires = ["uv_build>=0.9.0,<0.10.0"]
+requires = ["uv_build>=0.13.6,<0.14"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
@@ -54,6 +55,9 @@ select = ["I", "E", "W", "F", "ASYNC", "B", "G", "LOG", "N", "RUF", "S", "TID", 
 "scripts/**" = ["ASYNC240"]
 
 [tool.pyright]
+# strict for the package: a service type-checks against what it says of itself (py.typed). Not for scripts/,
+# which are the kit's copies.
+strict = ["src"]
 exclude = ["**/__pycache__", "tests"]
 reportMissingImports = "error"
 reportMissingTypeStubs = false

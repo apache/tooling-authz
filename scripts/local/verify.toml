@@ -1,7 +1,7 @@
 # The stages of the local gate (`make verify`), as scripts/ci/verify.py reads them. Its docstring has the format.
 #
 # A library: the hooks and the tests. No frontend, no behaviour record, and no quality ratchet yet - it measures
-# app/ only (scripts/ci/quality_meters.py), and on this repository would read nothing and say it holds.
+# app/, scripts/ and server.py (scripts/ci/quality_meters.py): here only the kit's own scripts, none of src/.
 
 [[stages]]
 # the hooks lint every file, the Makefile among them

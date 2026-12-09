@@ -15,6 +15,13 @@ not apply: the behaviour record, the e2e and screenshot rules, the design book. 
 tests (`scripts/local/verify.toml`). The quality ratchet is not run yet: the kit measures `app/` only, and the
 code here is under `src/`. `devkit.conf` names the kit files this repository does not take.
 
+So of the shared targets, use `container-verify`, `container-check`, `container-check-all` and
+`container-pytest`. These assume an app and fail here, until the kit learns to skip them: `test` and
+`container-test` (they run the frontend half), `container-test-fast` (it waits for a frontend half that never
+passes, so it always measures from the merge base), `container-test-coverage` (`--cov=app`), `lint`, the
+`quality` and `snapshot` targets, and the `e2e` ones. `scripts/pr-preflight.sh` still names the quality
+ratchet and `Quality-Allow:`; neither applies here.
+
 ## Project shape
 
 | Part | Where | Needs |
