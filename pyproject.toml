@@ -11,8 +11,14 @@ requires-python = ">=3.14"
 # integration and the client for service calls.
 dependencies = []
 
+[project.optional-dependencies]
+# the service tokens of D-2 (asfauthz.service_identity): signing, checking and the keys
+tokens = ["pyjwt[crypto]~=2.15", "cryptography>=50.0"]
+
 [dependency-groups]
 test = [
+    # the tests of each extra's part run with what the extra installs
+    "asfauthz[tokens]",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     # `make test-python` runs pytest with `-n` (devkit.mk)

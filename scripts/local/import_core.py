@@ -17,9 +17,10 @@
 
 """Import every module of the core of an installed `asfauthz`, as a service that pins it gets it: run with the
 interpreter of a venv that holds the built wheel and nothing else, from outside the checkout. The parts that need
-an extra are left out, as `tests/test_standard_library_only.py` names them (`EXTRAS`).
+an extra are left out, as `tests/test_standard_library_only.py` names them (`EXTRAS`); with `--all`, the wheel is
+installed with every extra, and they are imported too.
 
-    python scripts/local/import_core.py tests/test_standard_library_only.py
+    python scripts/local/import_core.py tests/test_standard_library_only.py [--all]
 """
 
 import ast
@@ -37,7 +38,7 @@ def _extras(test_file: pathlib.Path) -> dict[str, str]:
 
 
 def main() -> int:
-    extras = _extras(pathlib.Path(sys.argv[1]).resolve())
+    extras = {} if "--all" in sys.argv[2:] else _extras(pathlib.Path(sys.argv[1]).resolve())
     sys.path = [entry for entry in sys.path if entry and pathlib.Path(entry).resolve() != pathlib.Path.cwd()]
     import asfauthz
 
@@ -48,7 +49,7 @@ def main() -> int:
         if module.name.split(".")[1] not in extras:
             importlib.import_module(module.name)
             imported.append(module.name)
-    print(f"imported {len(imported)} modules of the core from {pathlib.Path(asfauthz.__file__).parent}")
+    print(f"imported {len(imported)} modules from {pathlib.Path(asfauthz.__file__).parent}")
     return 0
 
 

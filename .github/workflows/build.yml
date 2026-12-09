@@ -66,3 +66,14 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/service/bin/python" -I "$checkout/scripts/local/import_core.py" \
             "$checkout/tests/test_standard_library_only.py"
+
+      # and each part that needs an extra, with every extra installed
+      - name: Install it with its extras, and import everything
+        run: |
+          uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/extras"
+          wheel="$(ls "$RUNNER_TEMP"/dist/*.whl)"
+          uv pip install --python "$RUNNER_TEMP/extras" "asfauthz[tokens] @ file://$wheel"
+          checkout="$PWD"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/extras/bin/python" -I "$checkout/scripts/local/import_core.py" \
+            "$checkout/tests/test_standard_library_only.py" --all
