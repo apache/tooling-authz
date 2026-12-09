@@ -1,0 +1,68 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A GitHub-hosted runner on an image named outright, as in the other Tooling repositories: the image moving
+# under a job is then a change to this file and not a red run nobody caused.
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: .tool-versions
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run tests
+        run: uv run --frozen pytest -rs
+
+  # What a service gets when it pins this repository: the built wheel alone, in a venv of its own, imported from
+  # outside the checkout. Every module of the core imports with nothing but the standard library installed.
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: .tool-versions
+
+      - name: Build the wheel
+        run: uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+
+      - name: Install it alone, and import the core
+        run: |
+          uv venv --python "$(cat .python-version)" "$RUNNER_TEMP/service"
+          uv pip install --python "$RUNNER_TEMP/service" "$RUNNER_TEMP"/dist/*.whl
+          checkout="$PWD"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/service/bin/python" -I "$checkout/scripts/local/import_core.py" \
+            "$checkout/tests/test_standard_library_only.py"

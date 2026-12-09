@@ -1,0 +1,65 @@
+[project]
+name = "asfauthz"
+version = "0.0.0"
+description = "Authorization for the Apache Tooling services: roles, service tokens and their Quart integration"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.14"
+# The core imports only the standard library (tests/test_standard_library_only.py). What needs more comes with
+# an extra, declared with the code that needs it: `tokens` for the service tokens, `quart` for the Quart
+# integration and the client for service calls.
+dependencies = []
+
+[dependency-groups]
+test = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    # `make test-python` runs pytest with `-n` (devkit.mk)
+    "pytest-xdist>=3.8",
+]
+dev = [
+    "pyright>=1.1.411,<2",
+    "prek>=0.4.0,<0.5",
+    "ruff>=0.15.20",
+]
+
+[tool.uv]
+required-version = ">=0.12.2"
+default-groups = ["test", "dev"]
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+ignore = [
+  # A subprocess call here names a deliberate tool and passes an argument list; no shell parses any of it.
+  "S603",
+  "S607",
+]
+select = ["I", "E", "W", "F", "ASYNC", "B", "G", "LOG", "N", "RUF", "S", "TID", "TC", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S108"]
+"scripts/**" = ["ASYNC240"]
+
+[tool.pyright]
+# strict for the package: a service type-checks against what it says of itself (py.typed). Not for scripts/,
+# which are the kit's copies.
+strict = ["src"]
+exclude = ["**/__pycache__", "tests"]
+reportMissingImports = "error"
+reportMissingTypeStubs = false
+venv = ".venv"
+pythonVersion = "3.14"

@@ -5,12 +5,18 @@ to another who it is, and how a Quart app checks both on a route. Its Python pac
 OAuth and MFA are not here: they stay with [asfquart](https://github.com/apache/infrastructure-asfquart) and
 Infra.
 
-It is not published to PyPI. Each service installs it as a uv git dependency, pinned to one commit:
+It is not published to PyPI. Each service installs it as a uv git dependency, pinned to one commit on `main`:
 
 ```toml
+[project]
+dependencies = ["asfauthz"]
+
 [tool.uv.sources]
-asfauthz = { git = "https://github.com/apache/tooling-authz", rev = "<commit>" }
+asfauthz = { git = "https://github.com/apache/tooling-authz", rev = "<commit on main>" }
 ```
+
+A commit of a pull request's branch is not one to pin: the branch is deleted when it merges, and the commit with
+it.
 
 The code comes out of the Board Agenda Tool ([apache/tooling-agenda](https://github.com/apache/tooling-agenda)),
 where it was written, so that the services that move out of it

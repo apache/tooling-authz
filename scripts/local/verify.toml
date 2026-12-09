@@ -1,0 +1,13 @@
+# The stages of the local gate (`make verify`), as scripts/ci/verify.py reads them. Its docstring has the format.
+#
+# A library: the hooks and the tests. No frontend, no behaviour record, and no quality ratchet yet - it measures
+# app/, scripts/ and server.py (scripts/ci/quality_meters.py): here only the kit's own scripts, none of src/.
+
+[[stages]]
+# the hooks lint every file, the Makefile among them
+name = "check-all"
+reads_makefile = true
+
+[[stages]]
+name = "test-python"
+longest = true

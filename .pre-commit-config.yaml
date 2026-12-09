@@ -1,0 +1,84 @@
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v6.0.0
+  hooks:
+    - id: check-toml
+    - id: check-yaml
+    - id: end-of-file-fixer
+    - id: mixed-line-ending
+    - id: trailing-whitespace
+    # PEM and SSH key material, wherever it is pasted
+    - id: detect-private-key
+- repo: https://github.com/Lucas-C/pre-commit-hooks
+  rev: v1.5.6
+  hooks:
+    - id: insert-license
+      name: Add license for all Python files
+      files: ^(src|tests)/(.*\.py$|.*\.pyi)$
+      args:
+        - --comment-style
+        - "|#|"
+        - --license-filepath
+        - scripts/ci/LICENSE-template.txt
+        - --fuzzy-match-generates-todo
+- repo: https://github.com/DavidAnson/markdownlint-cli2
+  rev: v0.20.0
+  hooks:
+    - id: markdownlint-cli2
+      exclude: ^tests/
+- repo: https://github.com/shellcheck-py/shellcheck-py
+  rev: v0.11.0.1
+  hooks:
+  -   id: shellcheck
+      # shellcheck keeps its sharper checks behind --enable. These four are the ones that
+      # catch a bug rather than state a preference: an unquoted expansion that word-splits
+      # on a path with a space, a `case` that silently does nothing for an unexpected
+      # value, `which` instead of `command -v`, and `[ -n $x ]` written without quotes.
+      # The remaining optional checks are stylistic (require-variable-braces and friends)
+      # and would report on every script here without making one of them safer.
+      # -x: a hook run scoped to only the staged files (the git commit hook, unlike
+      # `make check`'s --all-files) does not hand shellcheck the sibling scripts
+      # container.sh and e2e-container.sh source with `.`, so without this it reports
+      # SC1091 on both of them whenever a commit touches one without the other.
+      args:
+        - --enable=quote-safe-variables,add-default-case,deprecate-which,avoid-nullary-conditions
+        - -x
+- repo: https://github.com/woodruffw/zizmor-pre-commit
+  rev: v1.22.0
+  hooks:
+    - id: zizmor
+      args: [ --min-severity, low ]
+- repo: https://github.com/astral-sh/uv-pre-commit
+  rev: 0.13.6
+  hooks:
+    - id: uv-lock
+- repo: local
+  hooks:
+    - id: forbid-env-files
+      name: Forbid committing a .env file
+      # A .env holds credentials, so it must never reach a commit. .gitignore covers .env*,
+      # which stops it being picked up by a wildcard add; this catches the two ways past
+      # that - `git add -f`, and a file that was already staged before the ignore rule
+      # existed.
+      entry: >-
+        a .env holds credentials and must not be committed. Keep it untracked (it is in
+        .gitignore); if you need a template, add one under a name that is not .env*.
+      language: fail
+      files: '(^|/)\.env($|[.-])'
+    - id: ruff
+      name: Ruff Linter
+      entry: uv run ruff check --fix
+      language: system
+      types: [python]
+    - id: ruff-format
+      name: Ruff Formatter
+      entry: uv run ruff format --force-exclude
+      language: system
+      types: [python]
+    - id: pyright
+      name: Pyright Type Check
+      entry: uv run pyright
+      language: system
+      require_serial: true
+      types: [python]
+      exclude: ^tests/

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.json
+htmlcov/
+
+# What the shared scripts write: the gate's records, a checkout's scratch
+state/
+
+# Editors and the agent's own
+.idea/
+.vscode/
+.claude/settings.local.json
+.claude/worktrees/
+
+# Credentials never belong here (.pre-commit-config.yaml refuses them too)
+.env*
