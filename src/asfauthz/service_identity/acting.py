@@ -20,7 +20,7 @@
 Several services run in one process until each moves out, and one client - the roster's, say - is asked by
 BAT core and by the directory alike. The client cannot tell them apart; the code that runs can. A job is the
 service whose job it is, marked `acting_as`; what is not marked is for the application to decide (`marked`),
-which for a request is the service whose route it is (`app.web.service_callers`).
+which for a request is the service whose route it is (`asfauthz.quart.service_callers`).
 """
 
 from __future__ import annotations

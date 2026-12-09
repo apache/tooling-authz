@@ -63,8 +63,8 @@ def callable_by(*callers: str) -> Any:
 
 def callable_only_by(*callers: str) -> Any:
     """Let the services `callers` call an API route, each with a JWT it signed, and nobody signed in: for a
-    route that answers what BAT serves no reader (`app.directory.api.groups`). `check_authorization` refuses
-    anyone else 403, before a session is read."""
+    route that answers what the service serves no reader (the Board Agenda Tool's service groups of LDAP).
+    `check_authorization` refuses anyone else 403, before a session is read."""
 
     def mark(func: Any) -> Any:
         func.services_only = True
@@ -80,7 +80,7 @@ _RUNNING: set[asyncio.Future[Any]] = set()
 async def to_the_end[T](work: Awaitable[T]) -> T:
     """`work`, run to its end even where the request that awaits it goes away: Quart cancels a handler whose
     client disconnects, and a reading cancelled half way has swapped in what it read without logging what
-    changed (`app.directory.audit.reread`)."""
+    changed (the Board Agenda Tool's reading of LDAP)."""
     task = asyncio.ensure_future(work)
     _RUNNING.add(task)
     task.add_done_callback(_RUNNING.discard)
@@ -140,14 +140,14 @@ def _opened_here(origin: str | None) -> bool:
 #
 # A session cookie is one, and a browser does not send it to a response granting `*`. The other is an
 # `Authorization` header, which `asfquart.session.read` also reads - though here neither kind opens a
-# session: the bearer-token handler refuses every token (`app/bearer_token.py`), and asfquart takes no
+# session: the Board Agenda Tool's bearer-token handler refuses every token, and asfquart takes no
 # basic login unless `construct` is asked to - and which `Access-Control-Allow-Headers: *` would read
 # as an invitation to send. It is not: sending one cross-origin is preflighted, and the preflight is a
 # request to this blueprint like any other. On a route behind `check_authorization` it is refused
-# before it reaches the route, with 403 - not that check's 401, but `handle_not_authorized` in
-# app/api/handlers.py, which returns 403 whatever code it was given (#758). On a `public` route it
-# answers 200, with no `Access-Control-Allow-*` header, which a browser reads as a refusal all the
-# same. Either way the browser never sends what it was asking about.
+# before it reaches the route, with 403 - not that check's 401, but `handle_not_authorized` in the
+# Board Agenda Tool's handlers, which return 403 whatever code it was given (apache/tooling-agenda#758).
+# On a `public` route it answers 200, with no `Access-Control-Allow-*` header, which a browser reads as a
+# refusal all the same. Either way the browser never sends what it was asking about.
 #
 # So a grant would describe this API as open to any page anywhere without opening it. The app's
 # own frontend is served from this origin and asks for none of it. Both legs are asserted in

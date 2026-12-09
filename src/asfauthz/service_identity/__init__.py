@@ -24,7 +24,7 @@ of the caller, read from where its configuration says the caller is (`Verifier`)
 Nothing is minted for another service, so nothing has to be handed to it, and nothing renews by hand.
 
 It imports PyJWT, `cryptography` and the standard library, which the extra `tokens` installs. A service wires it
-into its web layer - the Board Agenda Tool in `app/web/service_callers.py` - and hands the `Verifier` the way to
+into its web layer - a Quart app with `asfauthz.quart.service_callers` - and hands the `Verifier` the way to
 read another service's keys.
 """
 

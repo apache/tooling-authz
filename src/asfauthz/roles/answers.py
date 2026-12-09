@@ -42,7 +42,7 @@ class Roles:
 
     def without(self, dropped: Iterable[Role]) -> Roles:
         """The same answers less `dropped`, for a session that has given those roles up (BAT's
-        #329). A new view: this one, and anybody else asking it, is not changed."""
+        apache/tooling-agenda#329). A new view: this one, and anybody else asking it, is not changed."""
         return Roles(self._source, dropped=self._dropped | frozenset(dropped))
 
     def _holding(self, uid: str) -> Holding | None:
