@@ -101,7 +101,7 @@ def test_each_part_that_needs_more_names_an_extra_pyproject_has() -> None:
 
 def test_the_check_reads_the_package() -> None:
     """A check that finds no file to read would say nothing is wrong."""
-    assert PACKAGE / "__init__.py" in _core()
+    assert {PACKAGE / "__init__.py", PACKAGE / "roles" / "role.py", PACKAGE / "roles" / "source.py"} <= set(_core())
 
 
 def test_what_the_check_finds(tmp_path: pathlib.Path, monkeypatch) -> None:
