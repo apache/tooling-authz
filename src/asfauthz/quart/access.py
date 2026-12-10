@@ -64,7 +64,8 @@ def roles() -> Roles:
 
 
 async def signed_in_uid_or_abort() -> str:
-    """The uid of whoever is signed in, or a 401."""
+    """The uid of whoever is signed in, or `AuthenticationFailed` with 401 - which the `API` blueprint answers 403,
+    as it answers each of asfquart's refusals (`api`)."""
     user_session = await UserSession.create()
 
     if not user_session.is_authenticated:
@@ -86,7 +87,7 @@ class Reader:
 
 
 async def reader_or_abort() -> Reader:
-    """Whoever is signed in, or a 401; a 403 for a uid the registered roles do not know, which names no
+    """Whoever is signed in, or a refusal as `signed_in_uid_or_abort` refuses; a 403 for a uid the registered roles do not know, which names no
     role. The first half of `require_role`, for a route whose rule is more than a role."""
     uid = await signed_in_uid_or_abort()
     held = roles().without(get_dropped_roles())

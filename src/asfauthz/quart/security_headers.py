@@ -92,9 +92,10 @@ def _is_loopback(host: str) -> bool:
         return False
 
 
-def setup_security_headers(quart_app: quart.Quart, report_only: Callable[[], bool] = lambda: False) -> None:
+def setup_security_headers(quart_app: quart.Quart, report_only: Callable[[], bool]) -> None:
     """The headers on every response of `quart_app`, and `csp_nonce` for its templates. `report_only` is asked at
-    each response, so that a setting changed under a running service takes effect."""
+    each response, so that a setting changed under a running service takes effect; it has no default, so that a
+    service that forgets it is told rather than enforcing what it meant to report."""
     quart_app.jinja_env.globals["csp_nonce"] = csp_nonce  # pyright: ignore[reportUnknownMemberType]
 
     @quart_app.after_request

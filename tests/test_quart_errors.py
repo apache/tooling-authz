@@ -24,6 +24,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from tests.conftest import sign_in
+
 if TYPE_CHECKING:
     from asfquart.base import QuartApp
 
@@ -47,8 +49,30 @@ async def test_an_error_is_answered_as_plain_text(app: QuartApp, path: str, stat
     assert text in await answer.get_data(as_text=True)
 
 
+async def test_a_path_no_route_has_is_behind_the_guard_and_answered_as_plain_text(app: QuartApp) -> None:
+    client = app.test_client()
+    nobody = await client.post("/api/t/no-such-route")
+    await sign_in(client, app, "member")
+    member = await client.post("/api/t/no-such-route")
+
+    assert (nobody.status_code, member.status_code) == (403, 404)
+    assert {nobody.content_type, member.content_type} == {"text/plain; charset=utf-8"}
+
+
 async def test_an_unexpected_error_does_not_say_what_went_wrong(app: QuartApp, caplog) -> None:
     answer = await app.test_client().get("/api/t/raises/unexpected")
 
     assert "/srv/secret" not in await answer.get_data(as_text=True)
     assert "/srv/secret/path is not readable" in caplog.text
+
+
+async def test_a_route_s_404_is_the_blueprint_s_where_the_app_handles_404_too(app: QuartApp) -> None:
+    async def the_app_s(_error: Exception) -> tuple[str, int]:
+        return "<html>the app's</html>", 404
+
+    app.register_error_handler(404, the_app_s)
+
+    answer = await app.test_client().get("/api/t/aborts?status=404")
+
+    assert answer.content_type == "text/plain; charset=utf-8"
+    assert "the date is not a date" in await answer.get_data(as_text=True)
