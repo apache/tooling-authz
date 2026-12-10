@@ -87,8 +87,8 @@ class Reader:
 
 
 async def reader_or_abort() -> Reader:
-    """Whoever is signed in, or a refusal as `signed_in_uid_or_abort` refuses; a 403 for a uid the registered roles do not know, which names no
-    role. The first half of `require_role`, for a route whose rule is more than a role."""
+    """Whoever is signed in, or a refusal as `signed_in_uid_or_abort` refuses; a 403 for a uid the registered roles
+    do not know, which names no role. The first half of `require_role`, for a route whose rule is more than a role."""
     uid = await signed_in_uid_or_abort()
     held = roles().without(get_dropped_roles())
     if not held.knows(uid):
