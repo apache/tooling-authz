@@ -145,14 +145,14 @@ async def raising_route(kind: str) -> dict[str, Any]:
         "unexpected": RuntimeError("/srv/secret/path is not readable"),
         "told": ToldError("svn: E160024: resource out of date"),
         "asfquart": base.ASFQuartException("Not this one", errorcode=409),
-        "refused": auth.AuthenticationFailed("You need to be the Secretary"),
+        "refused": auth.AuthenticationFailed("You need to be the Secretary", errorcode=401),
     }[kind]
 
 
 @api.API.route("/t/aborts")
 @api.public
 async def aborting_route() -> dict[str, Any]:
-    quart.abort(422, description="the date is not a date")
+    quart.abort(int(quart.request.args.get("status", "422")), description="the date is not a date")
 
 
 @api.API.websocket("/t/socket")

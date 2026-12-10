@@ -36,6 +36,7 @@ if TYPE_CHECKING:
         ("/api/t/raises/asfquart", 409, "Not this one"),
         ("/api/t/raises/refused", 403, "You need to be the Secretary"),
         ("/api/t/aborts", 422, "the date is not a date"),
+        ("/api/t/aborts?status=404", 404, "the date is not a date"),
     ],
 )
 async def test_an_error_is_answered_as_plain_text(app: QuartApp, path: str, status: int, text: str) -> None:

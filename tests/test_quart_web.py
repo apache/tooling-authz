@@ -105,8 +105,12 @@ TARGETS = [
     ("/\\evil.example", "/"),
     ("/%2F%2Fevil.example", "/"),
     ("javascript:alert(1)", "/"),
+    # the provider's own url is where only the login may send a reader: the provider sends them on
     ("https://oauth.apache.org/auth?state=x&redirect_uri=https://evil.example/", "/"),
-    ("/meetings​", "/"),
+    ("https://oauth.apache.org.evil.example/auth?x", "/"),
+    # a path here, but one asfquart refuses: a format character, a line separator, more than it keeps
+    ("/meetings\u200b", "/"),
+    ("/meetings\u2028x", "/"),
     pytest.param("/" + "a" * 2100, "/", id="longer than asfquart keeps"),
     ("/auth", "/"),
     ("/x/../auth", "/"),
@@ -125,6 +129,12 @@ async def test_a_logout_ends_the_session_and_stays_on_this_site(web: QuartApp, t
     assert answer.headers["Location"] == followed
     assert answer.headers.get("Clear-Site-Data") == '"cache", "cookies", "storage"'
     assert (await client.get("/auth")).status_code == 404, "still signed in"
+
+
+def _plain_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The plain endpoints, as the Board Agenda Tool asks them: the OIDC ones exchange the code by POST."""
+    monkeypatch.setattr(asfquart.generics, "OAUTH_URL_INIT", "https://oauth.apache.org/auth?state=%s&redirect_uri=%s")
+    monkeypatch.setattr(asfquart.generics, "OAUTH_URL_CALLBACK", "https://oauth.apache.org/token?code=%s")
 
 
 class _Provider:
@@ -152,9 +162,7 @@ class _Provider:
 async def test_a_login_goes_to_the_provider_and_comes_back_to_this_site(
     web: QuartApp, monkeypatch, target: str, followed: str
 ) -> None:
-    # the plain endpoints, as the Board Agenda Tool asks them: the OIDC ones exchange the code by POST
-    monkeypatch.setattr(asfquart.generics, "OAUTH_URL_INIT", "https://oauth.apache.org/auth?state=%s&redirect_uri=%s")
-    monkeypatch.setattr(asfquart.generics, "OAUTH_URL_CALLBACK", "https://oauth.apache.org/token?code=%s")
+    _plain_endpoints(monkeypatch)
     monkeypatch.setattr(asfquart.generics.aiohttp.client, "ClientSession", _Provider)
     client = web.test_client()
 
@@ -169,6 +177,45 @@ async def test_a_login_goes_to_the_provider_and_comes_back_to_this_site(
 
     assert answer.status_code == 200, await answer.get_data(as_text=True)
     assert answer.headers["Refresh"] == f"0; url={followed}"
+
+
+@pytest.mark.parametrize("path", ["/auth?login=%2Fmeetings&logout=https%3A%2F%2Fevil.example%2F", "/auth?login"])
+async def test_a_login_goes_to_the_provider_beside_a_logout_or_alone(web: QuartApp, monkeypatch, path: str) -> None:
+    """asfquart takes the login branch when both are asked, and for a bare `?login`; that branch's redirect is the
+    provider's, and is not taken for a target to keep on this site."""
+    _plain_endpoints(monkeypatch)
+    client = web.test_client()
+    await sign_in(client, web, UID)
+
+    answer = await client.get(path)
+
+    assert answer.status_code == 302
+    assert answer.headers["Location"].startswith("https://oauth.apache.org/auth?state=")
+
+
+@pytest.mark.parametrize(
+    ("header", "sent", "kept"),
+    [
+        ("Location", "//evil.example", "/"),
+        ("Location", "/meetings", "/meetings"),
+        ("Refresh", "0; url=//evil.example", "0; url=/"),
+        ("Refresh", "0; url=/meetings", "0; url=/meetings"),
+    ],
+)
+async def test_an_answer_of_asfquart_s_is_sent_on_to_this_site_alone(
+    web: QuartApp, header: str, sent: str, kept: str
+) -> None:
+    """What asfquart answers, whatever target it was built from: the query is not the only way one gets in."""
+
+    async def asfquart_s() -> quart.Response:
+        return quart.Response("", 302, {header: sent})
+
+    web.view_functions["oauth_endpoint"] = asfquart_s
+    oauth_endpoint.install(web)
+
+    answer = await web.test_client().get("/auth")
+
+    assert answer.headers[header] == kept
 
 
 @pytest.mark.parametrize("target", ["/meet\nings", "/\t/evil.example", "/a\\b", "/%5Cevil.example", "meetings", ""])
@@ -253,8 +300,14 @@ async def test_a_page_s_inline_script_runs_by_its_own_nonce_alone(web: QuartApp)
     directives = _directives(first.headers["Content-Security-Policy"])
     assert directives["script-src"] == f"'self' 'nonce-{nonce}'"
     assert first.headers["Content-Security-Policy"] != second.headers["Content-Security-Policy"]
+    assert directives["default-src"] == "'self'"
     assert directives["frame-ancestors"] == "'none'"
     assert directives["object-src"] == "'none'"
+    assert directives["base-uri"] == "'self'"
+    assert directives["form-action"] == "'self'"
+    assert "https://www.apache.org" in directives["font-src"]
+    assert "https://www.apache.org" in directives["connect-src"]
+    assert "'unsafe-inline'" not in directives["script-src"]
 
 
 async def test_a_response_that_rendered_no_nonce_allows_no_inline_script(web: QuartApp) -> None:
