@@ -16,7 +16,9 @@
 # under the License.
 
 """The Quart integration every service stands on: who is signed in, the gate in front of a route that wants a role
-or a service, the `API` blueprint, the keys a service publishes, and the client one service asks another with.
+or a service, the `API` blueprint and its answers to an error, the keys a service publishes, the client one service
+asks another with, and what each service puts around its app: `bearer_token`, `oauth_endpoint`, `session_cookie` and
+`security_headers`.
 
 It needs Quart, asfquart and aiohttp, which the extra `quart` installs. What it needs to know of a service - its
 settings (`service_settings`) and whose roles to ask (`access.serve_roles`) - the service hands it at startup;

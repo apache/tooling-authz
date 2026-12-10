@@ -19,9 +19,12 @@
 
 The guard comes with the blueprint: a route on it is behind `check_authorization` (a socket behind
 `check_websocket`) wherever it was added, unless it is marked `public`. A route that names the services that
-may call it lets them in without a session (`callable_by`, `asfauthz.quart.service_callers`). What the blueprint
-answers to an error is the service's own: the Board Agenda Tool attaches its handlers and templates in
-`app/api/handlers.py`.
+may call it lets them in without a session (`callable_by`, `asfauthz.quart.service_callers`).
+
+An error comes with it too, as plain text. A route that refuses on purpose wrote its message for the caller, and it
+is sent as it was written. An exception nobody expected has a message written for the developer - a path, a host, a
+query - so the caller is told only that something broke, and the log has the rest; unless the service said its
+message is for the caller (`tell_callers`).
 """
 
 import asyncio
@@ -29,7 +32,8 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import quart
-from asfquart import base
+from asfquart import auth, base
+from werkzeug.exceptions import HTTPException
 
 from . import same_origin, service_callers
 from .blueprint import SharedBlueprint
@@ -39,6 +43,9 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable
 
 API = SharedBlueprint("api", __name__, url_prefix="/api")
+
+_TOLD: set[type[Exception]] = set()
+"""The exceptions whose message is for the caller (`tell_callers`)."""
 
 
 def public(func: Any) -> Any:
@@ -140,15 +147,75 @@ def _opened_here(origin: str | None) -> bool:
 #
 # A session cookie is one, and a browser does not send it to a response granting `*`. The other is an
 # `Authorization` header, which `asfquart.session.read` also reads - though here neither kind opens a
-# session: the Board Agenda Tool's bearer-token handler refuses every token, and asfquart takes no
+# session: the bearer-token handler (`bearer_token`) refuses every token, and asfquart takes no
 # basic login unless `construct` is asked to - and which `Access-Control-Allow-Headers: *` would read
 # as an invitation to send. It is not: sending one cross-origin is preflighted, and the preflight is a
 # request to this blueprint like any other. On a route behind `check_authorization` it is refused
-# before it reaches the route, with 403 - not that check's 401, but `handle_not_authorized` in the
-# Board Agenda Tool's handlers, which return 403 whatever code it was given (apache/tooling-agenda#758).
+# before it reaches the route, with 403 - not that check's 401, but `answer_not_authorized` below, which
+# answers 403 whatever code it was given (apache/tooling-agenda#758).
 # On a `public` route it answers 200, with no `Access-Control-Allow-*` header, which a browser reads as a
 # refusal all the same. Either way the browser never sends what it was asking about.
 #
 # So a grant would describe this API as open to any page anywhere without opening it. The app's
 # own frontend is served from this origin and asks for none of it. Both legs are asserted in
 # tests/api/test_api_authentication.py rather than left as reasoning.
+
+
+def plain(text: str, status: int) -> quart.Response:
+    """A reply to be read as text. The caller of the API is a script or a page's own fetch, never a browser rendering
+    the body, so it must not be sent as HTML."""
+    return quart.Response(text, status, content_type="text/plain; charset=utf-8")
+
+
+def tell_callers(*kinds: type[Exception]) -> None:
+    """Send the message of an exception of `kinds` to the caller, with 500, where a route lets it through: one the
+    service raises with what the caller must read, as the Board Agenda Tool lets svn's stderr through its routes that
+    commit, since it is what tells a change that conflicts from a login that lapsed."""
+    _TOLD.update(kinds)
+
+
+def unexpected(error: Exception) -> quart.Response:
+    """The reply to an exception the route did not choose to raise."""
+    if isinstance(error, tuple(_TOLD)):
+        return plain(str(error), 500)
+    return plain("Internal Server Error", 500)
+
+
+@API.errorhandler(Exception)
+async def answer_any_exception(error: Exception) -> Any:
+    quart.current_app.logger.exception("Unhandled exception", exc_info=error)
+    return unexpected(error)
+
+
+@API.errorhandler(HTTPException)
+async def answer_http_exception(error: HTTPException) -> Any:
+    """`quart.abort(403)` and the like raise this. Without a handler of its own, Werkzeug's lookup walks the
+    exception's class hierarchy for the most specific match, and finds `answer_any_exception`: every `abort()`
+    would answer 500, whatever code was asked for."""
+    return plain(str(error), error.code or 500)
+
+
+@API.errorhandler(base.ASFQuartException)
+async def answer_asfquart_exception(error: base.ASFQuartException) -> Any:
+    return plain(str(error), error.errorcode)
+
+
+@API.errorhandler(auth.AuthenticationFailed)
+async def answer_not_authorized(error: auth.AuthenticationFailed) -> Any:
+    """A refusal of `asfquart`'s, 403 whatever code it carries."""
+    return plain(str(error), 403)
+
+
+@API.errorhandler(404)
+async def answer_not_found(error: HTTPException) -> Any:
+    """`answer_http_exception` answers it too, but a handler for a code is looked up before one for a class, the
+    app's before the blueprint's: an app that handles 404 itself would otherwise answer a route's `abort(404)`."""
+    return plain(str(error), 404)
+
+
+# HEAD comes with GET.
+@API.route("/<path:_path>", methods=["GET", "POST", "PUT", "DELETE"])
+async def catch_all(_path: str) -> quart.Response:
+    """A path under the blueprint that no route has, answered by the blueprint: behind its guard, and as plain
+    text. Without it the router answers before the blueprint sees the request, with Werkzeug's HTML."""
+    quart.abort(404)
