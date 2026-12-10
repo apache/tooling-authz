@@ -40,10 +40,11 @@ async def test_a_public_route_answers_anybody(app: QuartApp) -> None:
     assert answer.status_code == 200
 
 
-async def test_a_route_answers_nobody_signed_in_401(app: QuartApp) -> None:
+async def test_a_route_answers_nobody_signed_in_403(app: QuartApp) -> None:
+    """asfquart raises 401 for it, and the blueprint answers each of asfquart's refusals 403 (`api`)."""
     answer = await app.test_client().get("/api/t/closed")
 
-    assert answer.status_code == 401
+    assert answer.status_code == 403
 
 
 async def test_a_route_answers_a_member(app: QuartApp) -> None:

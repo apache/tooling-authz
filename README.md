@@ -3,7 +3,8 @@
 The authorization library that the Tooling services share: which roles a uid holds, how one service proves
 to another who it is, and how a Quart app checks both on a route. Its Python package is `asfauthz`. Sign-in,
 OAuth and MFA are not here: they stay with [asfquart](https://github.com/apache/infrastructure-asfquart) and
-Infra.
+Infra. What is here of them is what each service puts around asfquart's: where its `/auth` may send a reader, a
+session cookie that outlasts the clock stepping back, the refusal of a Bearer token, and the security headers.
 
 It is not published to PyPI. Each service installs it as a uv git dependency, pinned to one commit on `main`:
 

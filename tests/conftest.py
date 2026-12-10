@@ -129,6 +129,32 @@ async def written_route() -> quart.Response:
     return api.as_written({"snake_case": None}, 201)
 
 
+class ToldError(Exception):
+    """An exception whose message is for the caller (`api.tell_callers`)."""
+
+
+api.tell_callers(ToldError)
+
+
+@api.API.route("/t/raises/<kind>")
+@api.public
+async def raising_route(kind: str) -> dict[str, Any]:
+    from asfquart import auth, base
+
+    raise {
+        "unexpected": RuntimeError("/srv/secret/path is not readable"),
+        "told": ToldError("svn: E160024: resource out of date"),
+        "asfquart": base.ASFQuartException("Not this one", errorcode=409),
+        "refused": auth.AuthenticationFailed("You need to be the Secretary"),
+    }[kind]
+
+
+@api.API.route("/t/aborts")
+@api.public
+async def aborting_route() -> dict[str, Any]:
+    quart.abort(422, description="the date is not a date")
+
+
 @api.API.websocket("/t/socket")
 async def socket_route() -> None:
     await quart.websocket.accept()
