@@ -24,10 +24,19 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.conftest import sign_in
+from tests.conftest import Settings, sign_in
 
 if TYPE_CHECKING:
+    import pathlib
+
     from asfquart.base import QuartApp
+
+
+@pytest.fixture
+def settings(tmp_path: pathlib.Path) -> Settings:
+    """A service that runs none of the library's modules, as a service's `runs_here` answers for a module that is not
+    its own: the blueprint's answers are every service's all the same."""
+    return Settings(state_dir_path=tmp_path / "state", elsewhere=frozenset({"asfauthz.quart.api"}))
 
 
 @pytest.mark.parametrize(

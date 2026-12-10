@@ -22,7 +22,8 @@ A service's routes go onto the blueprint when its modules are imported, once per
 takes no route after its first registration. So an app cannot leave a service's routes out by not importing
 them: another app in the same process, a test's, may have imported them already, or import them after. It
 leaves them out as it registers the blueprint instead, by the module each view is defined in
-(`Settings.runs_here`).
+(`Settings.runs_here`). The library's own routes - the catch-all of `api` - are every service's, and kept by every
+app.
 """
 
 from __future__ import annotations
@@ -49,5 +50,10 @@ class _SetupState(BlueprintSetupState):
     def add_url_rule(self, rule: str, endpoint: str | None = None, view_func: Any = None, **options: Any) -> None:
         # an app made without settings is told of nothing that runs elsewhere, and keeps every route
         app_config: service_settings.Settings | None = self.app.extensions.get(service_settings.EXTENSION)
-        if view_func is None or app_config is None or app_config.runs_here(view_func.__module__):
+        if (
+            view_func is None
+            or app_config is None
+            or view_func.__module__.startswith(f"{__package__}.")
+            or app_config.runs_here(view_func.__module__)
+        ):
             super().add_url_rule(rule, endpoint, view_func, **options)
