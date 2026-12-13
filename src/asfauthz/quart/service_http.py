@@ -18,9 +18,9 @@
 """How a service's client asks the service over HTTP: one request, and the outcome its answer means.
 
 Each client of a service - in the Board Agenda Tool, those of the roster, the directory, the board records and
-Secretary records - answers in process, and over HTTP where its service's `url` is set (`remote`). Unset is the
-default. A request presents a JWT signed as the service whose code is running (D-2,
-`asfauthz.quart.service_callers`).
+Secretary records; in a service apart, BAT core's (`agenda`) too - answers in process, and over HTTP where its
+service's `url` is set (`remote`). Unset is the default. A request presents a JWT signed as the service whose code
+is running (D-2, `asfauthz.quart.service_callers`).
 
 An answer becomes one outcome (`outcome`), the same for every service, so that a caller handles a service
 that does not answer once and not once per transport:
@@ -65,7 +65,7 @@ __all__ = [
     "remote",
 ]
 
-type Service = Literal["roster", "directory", "board_records", "secretary_records"]
+type Service = Literal["agenda", "roster", "directory", "board_records", "secretary_records"]
 """The services a client asks: each is the key of its section in the configuration."""
 
 TIMEOUT_SECONDS: Final[float] = 30.0
