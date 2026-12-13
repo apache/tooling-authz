@@ -73,6 +73,22 @@ def test_a_url_is_kept_as_its_origin(url: str, kept: str) -> None:
         "https://roster.internal.",
         "https://-roster.internal",
         "https://127.0.0.256",
+        # urlsplit drops a tab or a newline wherever it is, so only the whitespace check sees one
+        "http://127.0.0.1\t:8081",
+        "https://exa\nmple.com",
+        # a second port, which would otherwise win over the first
+        "http://127.0.0.1:8081:9090",
+        "https://roster.internal:443:8443",
+        "http://[::1]:80:90",
+        # brackets hold an IPv6 address, not a name
+        "https://[v1.roster.internal]",
+        # IPv4 addresses that the resolver reads, but that are not written as one
+        "https://0x7f.0.0.0x1",
+        "https://0x7f000001",
+        # the Kelvin sign, which lowercases to an ASCII k
+        "https://\u212aey.example",
+        # longer than a DNS name may be
+        "https://" + ".".join(["a" * 63] * 5),
     ],
 )
 def test_a_url_that_is_not_an_origin_is_refused(url: str) -> None:
@@ -81,6 +97,13 @@ def test_a_url_that_is_not_an_origin_is_refused(url: str) -> None:
     with pytest.raises(ValueError, match=r"url|URL|whitespace|credential|scheme|host|port") as refused:
         origin(url)
     assert "plain http" not in str(refused.value)
+
+
+def test_a_credential_is_not_repeated_in_the_refusal() -> None:
+    """A refusal is the configuration's error, which a service may log at startup."""
+    with pytest.raises(ValueError, match="credential") as refused:
+        origin("https://bat:secret@roster.internal")
+    assert "secret" not in str(refused.value)
 
 
 @pytest.mark.parametrize(

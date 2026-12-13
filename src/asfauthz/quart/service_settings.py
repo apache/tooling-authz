@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+import socket
 import urllib.parse
 from typing import TYPE_CHECKING, Final, Literal, Protocol, cast
 
@@ -77,6 +78,9 @@ _LABEL: Final[re.Pattern[str]] = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)")
 
 _PORTS: Final[range] = range(1, 65536)
 
+_NAME_LENGTH: Final = 253
+"""The longest a DNS name may be, written without its trailing dot."""
+
 
 def origin(url: str) -> str:
     """`url`, where a service answers, as `scheme://host[:port]`, rebuilt from what it was read as; a ValueError for
@@ -85,15 +89,20 @@ def origin(url: str) -> str:
     ValueError as the field's."""
     if any(character.isspace() for character in url):
         raise ValueError(f"{url!r} holds whitespace")
+    if not url.isascii():
+        # a host name is written as its A-label (xn--): urlsplit lowercases, and a character such as the Kelvin sign
+        # lowercases to an ASCII letter, so a name that is not ASCII could otherwise be read as another
+        raise ValueError(f"{url!r} is not ASCII: write a host name as its A-label")
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in {"http", "https"} or not parts.hostname:
         raise ValueError(f"{url!r} is not an http or https url with a host")
     if "@" in parts.netloc:
-        raise ValueError(f"{url!r} holds a credential, which no request sends in its url")
+        # not repeated: it may hold a password, and the refusal is the configuration's error, which may be logged
+        raise ValueError("the url holds a credential, which no request sends in its url")
     if parts.path not in {"", "/"} or parts.query or parts.fragment:
         raise ValueError(f"{url!r} is more than a scheme, a host and a port: each request names its route's path")
     port = _port(url, parts.netloc)
-    host = _host(url, parts.hostname)
+    host = _host(url, parts.hostname, bracketed=parts.netloc.startswith("["))
     if parts.scheme == "http" and not _loopback(host):
         # a service's keys are read at its url (`service_callers`), and only TLS proves that what answers there is
         # the service: over plain HTTP, whoever answers for the name could publish keys of their own
@@ -110,19 +119,39 @@ def _loopback(host: str) -> bool:
         return False
 
 
-def _host(url: str, hostname: str) -> str:
-    """An IP address, bracketed where it is IPv6, or a name made of DNS labels."""
+def _host(url: str, hostname: str, *, bracketed: bool) -> str:
+    """An IP address, bracketed where it is IPv6, or a name made of DNS labels. Brackets hold an IPv6 address only, and
+    a name is none that the resolver reads as an IPv4 address (`0x7f.1`): what a client connects to is what is kept."""
     if "%" not in hostname:
         try:
             address = ipaddress.ip_address(hostname)
         except ValueError:
             pass
         else:
-            return f"[{address.compressed}]" if isinstance(address, ipaddress.IPv6Address) else address.compressed
+            if isinstance(address, ipaddress.IPv6Address):
+                return f"[{address.compressed}]"
+            if not bracketed:
+                return address.compressed
         labels = hostname.split(".")
-        if all(_LABEL.fullmatch(label) for label in labels) and not labels[-1].isdigit():
+        if (
+            not bracketed
+            and len(hostname) <= _NAME_LENGTH
+            and all(_LABEL.fullmatch(label) for label in labels)
+            and not labels[-1].isdigit()
+            and not _an_ipv4_address(hostname)
+        ):
             return hostname
     raise ValueError(f"{url!r} names no host: an IP address, or a name of letters, digits, hyphens and dots")
+
+
+def _an_ipv4_address(hostname: str) -> bool:
+    """Whether the resolver reads `hostname` as an IPv4 address, in one of the forms `inet_aton` takes besides the
+    dotted four: `0x7f000001`, `0x7f.0.0.0x1`."""
+    try:
+        socket.inet_aton(hostname)
+    except OSError:
+        return False
+    return True
 
 
 def _port(url: str, netloc: str) -> int | None:
@@ -131,6 +160,8 @@ def _port(url: str, netloc: str) -> int | None:
     after_host = netloc.rpartition("]")[2] if netloc.startswith("[") else netloc
     if ":" not in after_host:
         return None
+    if after_host.count(":") > 1:
+        raise ValueError(f"{url!r} has more than one port")
     text = after_host.rpartition(":")[2]
     if not (text.isascii() and text.isdigit() and int(text) in _PORTS):
         raise ValueError(f"{url!r} has no port from 1 to 65535 after its colon")
