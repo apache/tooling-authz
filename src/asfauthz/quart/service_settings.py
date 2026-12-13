@@ -21,6 +21,9 @@ Each service's app keeps its own under `EXTENSION`, an object with the members o
 
 from __future__ import annotations
 
+import ipaddress
+import re
+import urllib.parse
 from typing import TYPE_CHECKING, Final, Literal, Protocol, cast
 
 if TYPE_CHECKING:
@@ -54,7 +57,8 @@ class Settings(Protocol):
         ...
 
     def service_url(self, section: Service | Literal["agenda"]) -> str | None:
-        """Where the service of configuration section `section` answers, or None to ask it in this process."""
+        """Where the service of configuration section `section` answers, or None to ask it in this process: a url
+        `origin` has read."""
         ...
 
     @property
@@ -66,6 +70,71 @@ class Settings(Protocol):
     def public_url(self) -> str:
         """The url this app is reached at, or empty where it is only asked at the host it was asked for."""
         ...
+
+
+# a DNS label: letters, digits and hyphens, not at either end
+_LABEL: Final[re.Pattern[str]] = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)")
+
+_PORTS: Final[range] = range(1, 65536)
+
+
+def origin(url: str) -> str:
+    """`url`, where a service answers, as `scheme://host[:port]`, rebuilt from what it was read as; a ValueError for
+    anything else. Plain `http` only to a loopback address (`127.0.0.1`, `[::1]`), for development and tests. A
+    service's configuration reads each service's url through this, in a pydantic validator, which reports the
+    ValueError as the field's."""
+    if any(character.isspace() for character in url):
+        raise ValueError(f"{url!r} holds whitespace")
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in {"http", "https"} or not parts.hostname:
+        raise ValueError(f"{url!r} is not an http or https url with a host")
+    if "@" in parts.netloc:
+        raise ValueError(f"{url!r} holds a credential, which no request sends in its url")
+    if parts.path not in {"", "/"} or parts.query or parts.fragment:
+        raise ValueError(f"{url!r} is more than a scheme, a host and a port: each request names its route's path")
+    port = _port(url, parts.netloc)
+    host = _host(url, parts.hostname)
+    if parts.scheme == "http" and not _loopback(host):
+        # a service's keys are read at its url (`service_callers`), and only TLS proves that what answers there is
+        # the service: over plain HTTP, whoever answers for the name could publish keys of their own
+        raise ValueError(f"{url!r} is plain http to a host that is not a loopback address: use https")
+    return f"{parts.scheme}://{host}" + ("" if port is None else f":{port}")
+
+
+def _loopback(host: str) -> bool:
+    """Whether `host`, as `_host` writes it, is a loopback address: an IP address, which no lookup can send
+    elsewhere - not `localhost`, a name the resolver looks up, which can reach DNS."""
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+def _host(url: str, hostname: str) -> str:
+    """An IP address, bracketed where it is IPv6, or a name made of DNS labels."""
+    if "%" not in hostname:
+        try:
+            address = ipaddress.ip_address(hostname)
+        except ValueError:
+            pass
+        else:
+            return f"[{address.compressed}]" if isinstance(address, ipaddress.IPv6Address) else address.compressed
+        labels = hostname.split(".")
+        if all(_LABEL.fullmatch(label) for label in labels) and not labels[-1].isdigit():
+            return hostname
+    raise ValueError(f"{url!r} names no host: an IP address, or a name of letters, digits, hyphens and dots")
+
+
+def _port(url: str, netloc: str) -> int | None:
+    """The port after the host, None where there is no colon; a ValueError for a colon with no port from 1 to
+    65535 after it."""
+    after_host = netloc.rpartition("]")[2] if netloc.startswith("[") else netloc
+    if ":" not in after_host:
+        return None
+    text = after_host.rpartition(":")[2]
+    if not (text.isascii() and text.isdigit() and int(text) in _PORTS):
+        raise ValueError(f"{url!r} has no port from 1 to 65535 after its colon")
+    return int(text)
 
 
 def get() -> Settings:

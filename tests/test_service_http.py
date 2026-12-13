@@ -16,8 +16,8 @@
 # under the License.
 
 """The shared HTTP layer a client asks its service over (`asfauthz.quart.service_http`), against a server on loopback:
-what each answer becomes, what a service that does not answer becomes, and which path a request asks. Where
-the url comes from is BAT's own, in `tests/test_service_http_config.py`."""
+what each answer becomes, what a service that does not answer becomes, and which path a request asks. What
+the url may be is in `test_service_settings.py`."""
 
 from __future__ import annotations
 
