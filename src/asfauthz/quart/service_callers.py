@@ -57,13 +57,15 @@ if TYPE_CHECKING:
 _LOGGER: Final = logging.getLogger(__name__)
 
 _CALLED: Final[dict[Service, str]] = {
+    "agenda": AGENDA,
     "roster": ROSTER,
     "directory": DIRECTORY,
     "board_records": AGENDA,
     "secretary_records": SECRETARY_RECORDS,
 }
-"""Each service a client asks, by the name of its section in the configuration: the name it is called by. The board
-records feed is BAT core's own - it stores the records - so its client asks BAT core."""
+"""Each service a client asks, by the name of its section in the configuration: the name it is called by. `agenda` is
+BAT core, for what another service asks of it; the board records feed is BAT core's own too - it stores the
+records - so its client asks BAT core."""
 
 _JWKS_SECONDS: Final = 10.0
 """How long reading another service's keys may take."""

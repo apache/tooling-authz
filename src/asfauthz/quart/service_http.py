@@ -65,7 +65,7 @@ __all__ = [
     "remote",
 ]
 
-type Service = Literal["roster", "directory", "board_records", "secretary_records"]
+type Service = Literal["agenda", "roster", "directory", "board_records", "secretary_records"]
 """The services a client asks: each is the key of its section in the configuration."""
 
 TIMEOUT_SECONDS: Final[float] = 30.0

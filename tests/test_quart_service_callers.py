@@ -21,12 +21,14 @@ route is (`asfauthz.quart.service_callers`), and the blueprint that takes only t
 
 from __future__ import annotations
 
+import typing
 from typing import TYPE_CHECKING
 
+import jwt
 import pytest
 
-from asfauthz.quart import blueprint, service_callers
-from asfauthz.service_identity import AGENDA, DIRECTORY, ROSTER, keys
+from asfauthz.quart import blueprint, service_callers, service_http
+from asfauthz.service_identity import AGENDA, DIRECTORY, ROSTER, SECRETARY_RECORDS, keys
 
 if TYPE_CHECKING:
     from asfquart.base import QuartApp
@@ -122,3 +124,27 @@ def test_the_blueprint_takes_no_route_of_a_module_that_runs_elsewhere(app: Quart
     rules = {rule.rule for rule in app.url_map.iter_rules()}
 
     assert ("/shared/here" in rules, "/shared/elsewhere" in rules) == (True, False)
+
+
+@pytest.mark.parametrize(
+    ("service", "audience"),
+    [
+        ("agenda", AGENDA),
+        ("roster", ROSTER),
+        ("directory", DIRECTORY),
+        ("board_records", AGENDA),
+        ("secretary_records", SECRETARY_RECORDS),
+    ],
+)
+async def test_a_client_signs_for_the_service_it_asks(app: QuartApp, service, audience) -> None:
+    """`agenda` is BAT core, which another service asks too: the directory, for a person's standing."""
+    async with app.app_context():
+        header = await service_callers.Credential(service)()
+
+    claims = jwt.decode(header.removeprefix("Bearer "), options={"verify_signature": False})
+    assert claims["aud"] == audience
+
+
+def test_every_service_a_client_may_ask_is_one_it_can_sign_for() -> None:
+    """A service the client type names and the credential does not would fail at the first request, not here."""
+    assert set(typing.get_args(service_http.Service.__value__)) == set(service_callers._CALLED)
