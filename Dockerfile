@@ -6,6 +6,10 @@ RUN apk add \
     git \
     make \
     musl-dev \
+    # the hooks written for Node (markdownlint): without it prek fetches a Node built for glibc, which this musl
+    # image cannot run
+    nodejs \
+    npm \
     pipx \
     python3 \
     --no-cache
