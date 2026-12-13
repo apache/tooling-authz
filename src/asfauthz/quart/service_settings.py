@@ -25,7 +25,7 @@ import ipaddress
 import re
 import socket
 import urllib.parse
-from typing import TYPE_CHECKING, Final, Literal, Protocol, cast
+from typing import TYPE_CHECKING, Final, Protocol, cast
 
 if TYPE_CHECKING:
     import pathlib
@@ -57,7 +57,7 @@ class Settings(Protocol):
         """The services this process runs, whose keys it publishes: one, where a service runs alone."""
         ...
 
-    def service_url(self, section: Service | Literal["agenda"]) -> str | None:
+    def service_url(self, section: Service) -> str | None:
         """Where the service of configuration section `section` answers, or None to ask it in this process: a url
         `origin` has read."""
         ...

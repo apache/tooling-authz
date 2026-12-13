@@ -36,7 +36,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import logging
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final
 
 import quart
 
@@ -76,7 +76,7 @@ def owner(view: object) -> str:
     return service_settings.get().identity_of(getattr(view, "__module__", ""))
 
 
-_SECTION_OF: Final[dict[str, Service | Literal["agenda"]]] = {
+_SECTION_OF: Final[dict[str, Service]] = {
     AGENDA: "agenda",
     ROSTER: "roster",
     DIRECTORY: "directory",
