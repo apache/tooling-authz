@@ -99,10 +99,21 @@ def test_a_url_that_is_not_an_origin_is_refused(url: str) -> None:
     assert "plain http" not in str(refused.value)
 
 
-def test_a_credential_is_not_repeated_in_the_refusal() -> None:
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://bat:secret@roster.internal",
+        # each also wrong in a way checked before the credential was (#15)
+        "https://bat:secret@roster.internal x",
+        "https://bat:secret\u00e9@roster.internal",
+        "ftp://bat:secret@roster.internal",
+        "https://bat:secret@",
+    ],
+)
+def test_a_credential_is_not_repeated_in_the_refusal(url: str) -> None:
     """A refusal is the configuration's error, which a service may log at startup."""
     with pytest.raises(ValueError, match="credential") as refused:
-        origin("https://bat:secret@roster.internal")
+        origin(url)
     assert "secret" not in str(refused.value)
 
 

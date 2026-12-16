@@ -87,6 +87,10 @@ def origin(url: str) -> str:
     anything else. Plain `http` only to a loopback address (`127.0.0.1`, `[::1]`), for development and tests. A
     service's configuration reads each service's url through this, in a pydantic validator, which reports the
     ValueError as the field's."""
+    if "@" in url:
+        # first, and not repeated: it may hold a password, and the refusal is the configuration's error, which may be
+        # logged - every check after this one quotes the url (#15)
+        raise ValueError("the url holds a credential, which no request sends in its url")
     if any(character.isspace() for character in url):
         raise ValueError(f"{url!r} holds whitespace")
     if not url.isascii():
@@ -96,9 +100,6 @@ def origin(url: str) -> str:
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in {"http", "https"} or not parts.hostname:
         raise ValueError(f"{url!r} is not an http or https url with a host")
-    if "@" in parts.netloc:
-        # not repeated: it may hold a password, and the refusal is the configuration's error, which may be logged
-        raise ValueError("the url holds a credential, which no request sends in its url")
     if parts.path not in {"", "/"} or parts.query or parts.fragment:
         raise ValueError(f"{url!r} is more than a scheme, a host and a port: each request names its route's path")
     port = _port(url, parts.netloc)
