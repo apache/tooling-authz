@@ -111,6 +111,16 @@ def origin(url: str) -> str:
     return f"{parts.scheme}://{host}" + ("" if port is None else f":{port}")
 
 
+def https_origin(url: str, linked_from: str) -> str:
+    """`url` as `origin` reads it, and https besides: where readers are sent, by a link from `linked_from` - a page
+    of a service, or mail it sends - and not where a service asks another, which may be a loopback address. A service's
+    configuration reads its `public_url` sections through this, as its `url` ones through `origin`."""
+    checked = origin(url)
+    if not checked.startswith("https://"):
+        raise ValueError(f"the url is not https: {linked_from} link to it")
+    return checked
+
+
 def _loopback(host: str) -> bool:
     """Whether `host`, as `_host` writes it, is a loopback address: an IP address, which no lookup can send
     elsewhere - not `localhost`, a name the resolver looks up, which can reach DNS."""

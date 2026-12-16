@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import pytest
 
-from asfauthz.quart.service_settings import origin
+from asfauthz.quart.service_settings import https_origin, origin
 
 
 @pytest.mark.parametrize(
@@ -147,3 +147,21 @@ def test_plain_http_is_refused_but_on_this_host(url: str) -> None:
     development. Not `localhost`, a name the resolver looks up, which can reach DNS."""
     with pytest.raises(ValueError, match="plain http"):
         origin(url)
+
+
+def test_a_url_readers_are_sent_to_is_kept_as_its_https_origin() -> None:
+    assert https_origin("https://Roster.Apache.org/", "the roster's pages") == "https://roster.apache.org"
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8081", "http://[::1]"])
+def test_a_url_readers_are_sent_to_is_refused_over_plain_http_even_on_this_host(url: str) -> None:
+    """`origin` takes plain http to a loopback address, where a service asks another; a reader's browser is sent to
+    a public url, and over http a link could be read and changed on its way."""
+    assert origin(url)
+    with pytest.raises(ValueError, match="not https: the roster's pages link to it"):
+        https_origin(url, "the roster's pages")
+
+
+def test_a_url_readers_are_sent_to_is_refused_as_origin_refuses_it() -> None:
+    with pytest.raises(ValueError, match="credential"):
+        https_origin("https://bat:secret@roster.apache.org", "the roster's pages")
