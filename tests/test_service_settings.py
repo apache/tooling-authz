@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import pytest
 
-from asfauthz.quart.service_settings import origin
+from asfauthz.quart.service_settings import https_origin, origin
 
 
 @pytest.mark.parametrize(
@@ -99,11 +99,35 @@ def test_a_url_that_is_not_an_origin_is_refused(url: str) -> None:
     assert "plain http" not in str(refused.value)
 
 
-def test_a_credential_is_not_repeated_in_the_refusal() -> None:
-    """A refusal is the configuration's error, which a service may log at startup."""
-    with pytest.raises(ValueError, match="credential") as refused:
-        origin("https://bat:secret@roster.internal")
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://bat:secret@roster.internal",
+        "https://bat:secret@roster.internal x",
+        "https://bat:secret\u00e9@roster.internal",
+        "ftp://bat:secret@roster.internal",
+        "https://bat:secret@",
+        "https://roster.internal/?token=secret",
+        "https://roster.internal#secret",
+        "https://roster.internal/?token=secret x",
+        "https://roster.internal:secret",
+        "https://bat:secret%40roster.internal",
+        "https://bat%3Asecret%40roster.internal",
+        "https://bat:secret\uff20roster.internal",
+        "http://roster.internal:8081/secret",
+    ],
+)
+def test_a_refusal_repeats_nothing_of_the_url(url: str) -> None:
+    """A refusal is the configuration's error, which a service may log at startup, and a url can carry a secret
+    anywhere: a password, a token in its query, text where its port goes (#15)."""
+    with pytest.raises(ValueError) as refused:
+        origin(url)
     assert "secret" not in str(refused.value)
+
+
+def test_a_credential_is_refused_as_one() -> None:
+    with pytest.raises(ValueError, match="credential"):
+        origin("ftp://bat:secret@roster.internal x")
 
 
 @pytest.mark.parametrize(
@@ -123,3 +147,36 @@ def test_plain_http_is_refused_but_on_this_host(url: str) -> None:
     development. Not `localhost`, a name the resolver looks up, which can reach DNS."""
     with pytest.raises(ValueError, match="plain http"):
         origin(url)
+
+
+@pytest.mark.parametrize(
+    ("url", "kept"),
+    [
+        ("https://Roster.Apache.org/", "https://roster.apache.org"),
+        ("https://roster.apache.org:8443", "https://roster.apache.org:8443"),
+        ("https://[2001:db8::1]", "https://[2001:db8::1]"),
+    ],
+)
+def test_a_url_readers_are_sent_to_is_kept_as_its_https_origin(url: str, kept: str) -> None:
+    assert https_origin(url, "the roster's pages") == kept
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8081", "http://[::1]"])
+def test_a_url_readers_are_sent_to_is_refused_over_plain_http_even_on_this_host(url: str) -> None:
+    """`origin` takes plain http to a loopback address, where a service asks another; a reader's browser is sent to
+    a public url, and over http a link could be read and changed on its way."""
+    assert origin(url)
+    with pytest.raises(ValueError, match="not https: the roster's pages link to it"):
+        https_origin(url, "the roster's pages")
+
+
+@pytest.mark.parametrize("url", ["http://roster.apache.org", "HTTP://roster.apache.org:8081"])
+def test_a_url_readers_are_sent_to_over_plain_http_is_refused_for_what_links_to_it(url: str) -> None:
+    """Not as `origin` refuses it, which says that the host is not a loopback address, as if one would do."""
+    with pytest.raises(ValueError, match="not https: the roster's pages link to it"):
+        https_origin(url, "the roster's pages")
+
+
+def test_a_url_readers_are_sent_to_is_refused_as_origin_refuses_it() -> None:
+    with pytest.raises(ValueError, match="credential"):
+        https_origin("https://bat:secret@roster.apache.org", "the roster's pages")

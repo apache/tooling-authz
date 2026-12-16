@@ -87,27 +87,42 @@ def origin(url: str) -> str:
     anything else. Plain `http` only to a loopback address (`127.0.0.1`, `[::1]`), for development and tests. A
     service's configuration reads each service's url through this, in a pydantic validator, which reports the
     ValueError as the field's."""
+    # No refusal quotes the url: it is the configuration's error, which may be logged, and a url can carry a secret
+    # anywhere - a password, a token in its query, text where its port goes (#15). pydantic names the field.
+    if "@" in url:
+        raise ValueError("the url holds a credential, which no request sends in its url")
     if any(character.isspace() for character in url):
-        raise ValueError(f"{url!r} holds whitespace")
+        raise ValueError("the url holds whitespace")
     if not url.isascii():
         # a host name is written as its A-label (xn--): urlsplit lowercases, and a character such as the Kelvin sign
         # lowercases to an ASCII letter, so a name that is not ASCII could otherwise be read as another
-        raise ValueError(f"{url!r} is not ASCII: write a host name as its A-label")
+        raise ValueError("the url is not ASCII: write a host name as its A-label")
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in {"http", "https"} or not parts.hostname:
-        raise ValueError(f"{url!r} is not an http or https url with a host")
-    if "@" in parts.netloc:
-        # not repeated: it may hold a password, and the refusal is the configuration's error, which may be logged
-        raise ValueError("the url holds a credential, which no request sends in its url")
+        raise ValueError("the url is not an http or https url with a host")
     if parts.path not in {"", "/"} or parts.query or parts.fragment:
-        raise ValueError(f"{url!r} is more than a scheme, a host and a port: each request names its route's path")
-    port = _port(url, parts.netloc)
-    host = _host(url, parts.hostname, bracketed=parts.netloc.startswith("["))
+        raise ValueError("the url is more than a scheme, a host and a port: each request names its route's path")
+    port = _port(parts.netloc)
+    host = _host(parts.hostname, bracketed=parts.netloc.startswith("["))
     if parts.scheme == "http" and not _loopback(host):
         # a service's keys are read at its url (`service_callers`), and only TLS proves that what answers there is
         # the service: over plain HTTP, whoever answers for the name could publish keys of their own
-        raise ValueError(f"{url!r} is plain http to a host that is not a loopback address: use https")
+        raise ValueError(f"the url is plain http to {host}, which is not a loopback address: use https")
     return f"{parts.scheme}://{host}" + ("" if port is None else f":{port}")
+
+
+def https_origin(url: str, linked_from: str) -> str:
+    """`url` as `origin` reads it, and https besides: where readers are sent, and not where a service asks another,
+    which may be a loopback address. `linked_from` is what sends them, as the subject of "link to it" in the refusal:
+    "the roster's pages and mail". A service's configuration reads the `public_url` of each service it links to
+    through this, as each `url` through `origin`."""
+    # before `origin`, which refuses plain http to a host that is not a loopback address as if a loopback one would do
+    if url[:5].lower() == "http:":
+        raise ValueError(f"the url is not https: {linked_from} link to it")
+    checked = origin(url)
+    if not checked.startswith("https://"):
+        raise ValueError(f"the url is not https: {linked_from} link to it")
+    return checked
 
 
 def _loopback(host: str) -> bool:
@@ -119,7 +134,7 @@ def _loopback(host: str) -> bool:
         return False
 
 
-def _host(url: str, hostname: str, *, bracketed: bool) -> str:
+def _host(hostname: str, *, bracketed: bool) -> str:
     """An IP address, bracketed where it is IPv6, or a name made of DNS labels. Brackets hold an IPv6 address only, and
     a name is none that the resolver reads as an IPv4 address (`0x7f.1`): what a client connects to is what is kept."""
     if "%" not in hostname:
@@ -141,7 +156,7 @@ def _host(url: str, hostname: str, *, bracketed: bool) -> str:
             and not _an_ipv4_address(hostname)
         ):
             return hostname
-    raise ValueError(f"{url!r} names no host: an IP address, or a name of letters, digits, hyphens and dots")
+    raise ValueError("the url names no host: an IP address, or a name of letters, digits, hyphens and dots")
 
 
 def _an_ipv4_address(hostname: str) -> bool:
@@ -154,17 +169,17 @@ def _an_ipv4_address(hostname: str) -> bool:
     return True
 
 
-def _port(url: str, netloc: str) -> int | None:
+def _port(netloc: str) -> int | None:
     """The port after the host, None where there is no colon; a ValueError for a colon with no port from 1 to
     65535 after it."""
     after_host = netloc.rpartition("]")[2] if netloc.startswith("[") else netloc
     if ":" not in after_host:
         return None
     if after_host.count(":") > 1:
-        raise ValueError(f"{url!r} has more than one port")
+        raise ValueError("the url has more than one port")
     text = after_host.rpartition(":")[2]
     if not (text.isascii() and text.isdigit() and int(text) in _PORTS):
-        raise ValueError(f"{url!r} has no port from 1 to 65535 after its colon")
+        raise ValueError("the url has no port from 1 to 65535 after its colon")
     return int(text)
 
 
