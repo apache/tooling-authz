@@ -31,6 +31,8 @@ from asfauthz.service_identity import DIRECTORY, ROSTER
 from tests.conftest import bearer, sign_in
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable
+
     from asfquart.base import QuartApp
 
 
@@ -140,7 +142,7 @@ async def test_written_as_it_is_null_and_keys_included(app: QuartApp) -> None:
     assert (written.status_code, await written.get_data(as_text=True)) == (201, '{"snake_case": null}')
 
 
-async def test_work_run_to_the_end_is_not_cancelled_with_what_awaits_it() -> None:
+async def test_work_run_to_the_end_is_not_cancelled_with_what_awaits_it(app: QuartApp) -> None:
     """Quart cancels a handler whose client disconnects; what it ran through `to_the_end` goes on."""
     started, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
@@ -149,11 +151,77 @@ async def test_work_run_to_the_end_is_not_cancelled_with_what_awaits_it() -> Non
         await release.wait()
         finished.set()
 
-    handler = asyncio.create_task(api.to_the_end(reading()))
-    await asyncio.wait_for(started.wait(), 5)
-    handler.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await handler
+    async with app.app_context():
+        handler = asyncio.create_task(api.to_the_end(reading()))
+        await asyncio.wait_for(started.wait(), 5)
+        handler.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await handler
     release.set()
 
     await asyncio.wait_for(finished.wait(), 5)
+
+
+async def _handler_gone(app: QuartApp, work: Awaitable[None], started: asyncio.Event) -> None:
+    """`work` run through `to_the_end` by a handler that is then cancelled, as a client that went away leaves it."""
+    async with app.app_context():
+        handler = asyncio.create_task(api.to_the_end(work))
+        await asyncio.wait_for(started.wait(), 5)
+        handler.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await handler
+
+
+async def test_work_run_to_the_end_has_ended_before_the_app_closes_what_it_uses(app: QuartApp) -> None:
+    """At shutdown: waited for, then cancelled, and ended before `after_serving` runs - where a service closes its
+    database."""
+    app.config["BACKGROUND_TASK_SHUTDOWN_TIMEOUT"] = 0.1
+    started, ended = asyncio.Event(), asyncio.Event()
+    running_when_closed: list[bool] = []
+
+    async def reading() -> None:
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            await asyncio.sleep(0.05)
+            ended.set()
+
+    @app.after_serving
+    async def close() -> None:
+        running_when_closed.append(not ended.is_set())
+
+    await app.startup()
+    await _handler_gone(app, reading(), started)
+    await app.shutdown()
+
+    assert running_when_closed == [False]
+
+
+async def test_work_run_to_the_end_that_fails_at_shutdown_leaves_the_app_s_other_tasks_waited_for(
+    app: QuartApp,
+) -> None:
+    """Its error is the request's: Quart's wait for its background tasks goes on to the others."""
+    started, other_ended = asyncio.Event(), asyncio.Event()
+    other_ended_when_closed: list[bool] = []
+
+    async def reading() -> None:
+        started.set()
+        await app.shutdown_event.wait()  # pyright: ignore[reportAttributeAccessIssue] - quart makes an asyncio.Event
+        raise RuntimeError("the reading failed")
+
+    async def other() -> None:
+        await app.shutdown_event.wait()  # pyright: ignore[reportAttributeAccessIssue] - quart makes an asyncio.Event
+        await asyncio.sleep(0.1)
+        other_ended.set()
+
+    @app.after_serving
+    async def close() -> None:
+        other_ended_when_closed.append(other_ended.is_set())
+
+    await app.startup()
+    await _handler_gone(app, reading(), started)
+    app.add_background_task(other)
+    await app.shutdown()
+
+    assert other_ended_when_closed == [True]
