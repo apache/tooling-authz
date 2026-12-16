@@ -29,7 +29,7 @@ message is for the caller (`tell_callers`).
 
 import asyncio
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import quart
 from asfquart import auth, base
@@ -80,18 +80,34 @@ def callable_only_by(*callers: str) -> Any:
     return mark
 
 
-_RUNNING: set[asyncio.Future[Any]] = set()
-"""What `to_the_end` runs, held so that a task no request awaits any longer is not collected half way."""
-
-
 async def to_the_end[T](work: Awaitable[T]) -> T:
     """`work`, run to its end even where the request that awaits it goes away: Quart cancels a handler whose
     client disconnects, and a reading cancelled half way has swapped in what it read without logging what
-    changed (the Board Agenda Tool's reading of LDAP)."""
+    changed (the Board Agenda Tool's reading of LDAP). Among the app's background tasks, which Quart waits for at
+    shutdown and then cancels, before `after_serving` closes what the work uses: held anywhere else, it could write
+    after its database had closed (#14). For a request, which the server has stopped before the app shuts down: work
+    started once that wait has begun is not among what it waits for, as with Quart's own `add_background_task`.
+
+    Outside an app context it raises before the work starts."""
+    # Quart types the set as `set[asyncio.Task]`, with no parameter
+    background = cast("set[asyncio.Future[Any]]", quart.current_app.background_tasks)  # pyright: ignore[reportUnknownMemberType]
     task = asyncio.ensure_future(work)
-    _RUNNING.add(task)
-    task.add_done_callback(_RUNNING.discard)
+    kept = asyncio.ensure_future(_until_done(task))
+    background.add(kept)
+    kept.add_done_callback(background.discard)
     return await asyncio.shield(task)
+
+
+async def _until_done(task: asyncio.Future[Any]) -> None:
+    """Until `task` has ended, and it cancelled where this is: what Quart holds for `to_the_end`. It raises nothing of
+    the task's own, which is the request's to answer: Quart's wait at shutdown gathers its background tasks, and one
+    that raised would end `shutdown` there, before `after_serving`."""
+    try:
+        await asyncio.wait({task})
+    except asyncio.CancelledError:
+        task.cancel()
+        await asyncio.wait({task})
+        raise
 
 
 def as_written(answer: object, status: int = 200) -> quart.Response:
