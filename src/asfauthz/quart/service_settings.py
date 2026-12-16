@@ -112,9 +112,13 @@ def origin(url: str) -> str:
 
 
 def https_origin(url: str, linked_from: str) -> str:
-    """`url` as `origin` reads it, and https besides: where readers are sent, by a link from `linked_from` - a page
-    of a service, or mail it sends - and not where a service asks another, which may be a loopback address. A service's
-    configuration reads its `public_url` sections through this, as its `url` ones through `origin`."""
+    """`url` as `origin` reads it, and https besides: where readers are sent, and not where a service asks another,
+    which may be a loopback address. `linked_from` is what sends them, as the subject of "link to it" in the refusal:
+    "the roster's pages and mail". A service's configuration reads the `public_url` of each service it links to
+    through this, as each `url` through `origin`."""
+    # before `origin`, which refuses plain http to a host that is not a loopback address as if a loopback one would do
+    if url[:5].lower() == "http:":
+        raise ValueError(f"the url is not https: {linked_from} link to it")
     checked = origin(url)
     if not checked.startswith("https://"):
         raise ValueError(f"the url is not https: {linked_from} link to it")

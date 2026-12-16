@@ -149,8 +149,16 @@ def test_plain_http_is_refused_but_on_this_host(url: str) -> None:
         origin(url)
 
 
-def test_a_url_readers_are_sent_to_is_kept_as_its_https_origin() -> None:
-    assert https_origin("https://Roster.Apache.org/", "the roster's pages") == "https://roster.apache.org"
+@pytest.mark.parametrize(
+    ("url", "kept"),
+    [
+        ("https://Roster.Apache.org/", "https://roster.apache.org"),
+        ("https://roster.apache.org:8443", "https://roster.apache.org:8443"),
+        ("https://[2001:db8::1]", "https://[2001:db8::1]"),
+    ],
+)
+def test_a_url_readers_are_sent_to_is_kept_as_its_https_origin(url: str, kept: str) -> None:
+    assert https_origin(url, "the roster's pages") == kept
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:8081", "http://[::1]"])
@@ -158,6 +166,13 @@ def test_a_url_readers_are_sent_to_is_refused_over_plain_http_even_on_this_host(
     """`origin` takes plain http to a loopback address, where a service asks another; a reader's browser is sent to
     a public url, and over http a link could be read and changed on its way."""
     assert origin(url)
+    with pytest.raises(ValueError, match="not https: the roster's pages link to it"):
+        https_origin(url, "the roster's pages")
+
+
+@pytest.mark.parametrize("url", ["http://roster.apache.org", "HTTP://roster.apache.org:8081"])
+def test_a_url_readers_are_sent_to_over_plain_http_is_refused_for_what_links_to_it(url: str) -> None:
+    """Not as `origin` refuses it, which says that the host is not a loopback address, as if one would do."""
     with pytest.raises(ValueError, match="not https: the roster's pages link to it"):
         https_origin(url, "the roster's pages")
 
