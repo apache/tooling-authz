@@ -85,11 +85,14 @@ async def to_the_end[T](work: Awaitable[T]) -> T:
     client disconnects, and a reading cancelled half way has swapped in what it read without logging what
     changed (the Board Agenda Tool's reading of LDAP). Among the app's background tasks, which Quart waits for at
     shutdown and then cancels, before `after_serving` closes what the work uses: held anywhere else, it could write
-    after its database had closed (#14)."""
-    task = asyncio.ensure_future(work)
-    kept = asyncio.ensure_future(_until_done(task))
+    after its database had closed (#14). For a request, which the server has stopped before the app shuts down: work
+    started once that wait has begun is not among what it waits for, as with Quart's own `add_background_task`.
+
+    Outside an app context it raises before the work starts."""
     # Quart types the set as `set[asyncio.Task]`, with no parameter
     background = cast("set[asyncio.Future[Any]]", quart.current_app.background_tasks)  # pyright: ignore[reportUnknownMemberType]
+    task = asyncio.ensure_future(work)
+    kept = asyncio.ensure_future(_until_done(task))
     background.add(kept)
     kept.add_done_callback(background.discard)
     return await asyncio.shield(task)
@@ -98,7 +101,7 @@ async def to_the_end[T](work: Awaitable[T]) -> T:
 async def _until_done(task: asyncio.Future[Any]) -> None:
     """Until `task` has ended, and it cancelled where this is: what Quart holds for `to_the_end`. It raises nothing of
     the task's own, which is the request's to answer: Quart's wait at shutdown gathers its background tasks, and one
-    that raised would end that wait before the others had."""
+    that raised would end `shutdown` there, before `after_serving`."""
     try:
         await asyncio.wait({task})
     except asyncio.CancelledError:

@@ -198,6 +198,47 @@ async def test_work_run_to_the_end_has_ended_before_the_app_closes_what_it_uses(
     assert running_when_closed == [False]
 
 
+async def test_work_run_to_the_end_is_waited_for_at_shutdown_before_it_is_cancelled(app: QuartApp) -> None:
+    """Work that ends within Quart's wait ends as it would have: it is not cancelled when the shutdown begins."""
+    started = asyncio.Event()
+    ended: list[str] = []
+
+    async def reading() -> None:
+        started.set()
+        await app.shutdown_event.wait()  # pyright: ignore[reportAttributeAccessIssue] - quart makes an asyncio.Event
+        try:
+            await asyncio.sleep(0.1)
+        except asyncio.CancelledError:
+            ended.append("cancelled")
+            raise
+        ended.append("done")
+
+    @app.after_serving
+    async def close() -> None:
+        ended.append("closed")
+
+    await app.startup()
+    await _handler_gone(app, reading(), started)
+    await app.shutdown()
+
+    assert ended == ["done", "closed"]
+
+
+async def test_work_run_to_the_end_outside_an_app_context_is_not_started() -> None:
+    started: list[bool] = []
+
+    async def reading() -> None:
+        started.append(True)
+
+    work = reading()
+    with pytest.raises(RuntimeError, match="app context"):
+        await api.to_the_end(work)
+    await asyncio.sleep(0)
+    work.close()
+
+    assert started == []
+
+
 async def test_work_run_to_the_end_that_fails_at_shutdown_leaves_the_app_s_other_tasks_waited_for(
     app: QuartApp,
 ) -> None:
