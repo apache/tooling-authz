@@ -34,8 +34,8 @@ that does not answer once and not once per transport:
 - Anything else - 503, any other 5xx, a redirect - and a body that does not parse: `UnavailableError`. So is
   a connection refused or broken off, or a request that outlasts its timeout, with `answered` false.
 
-A message quotes the start of what the service answered (`MESSAGE_CHARACTERS`), and a `discreet` remote
-quotes nothing of it: Secretary records answers legal names.
+A message quotes the start of what the service answered (`MESSAGE_CHARACTERS`), as the words of it where it is
+an HTML page, and a `discreet` remote quotes nothing of it: Secretary records answers legal names.
 
 `aiohttp` is imported inside the request: importing a client must cost its importer no HTTP library
 (`tests/roster/test_roster_client.py`).
@@ -44,8 +44,10 @@ quotes nothing of it: Secretary records answers legal names.
 from __future__ import annotations
 
 import dataclasses
+import html
 import http
 import json
+import re
 import urllib.parse
 from typing import TYPE_CHECKING, Any, Final, Literal
 
@@ -117,10 +119,25 @@ class RefusedError(Exception):
         self.message = message
 
 
+_HTML_PAGE: Final = re.compile(r"\s*<(?:!doctype\s+html|html)\b", re.IGNORECASE)
+_TITLE: Final = re.compile(r"<title\b[^>]*>(.*?)</title\s*>", re.IGNORECASE | re.DOTALL)
+_TAG: Final = re.compile(r"<[^>]*>")
+
+
+def _plain(text: str) -> str:
+    """The words of an HTML page, which a proxy answers in the place of a service that is not up: its title where it
+    has one, as `503 Service Unavailable`, or else its text. Anything that is not a page is as it was."""
+    if not _HTML_PAGE.match(text):
+        return text
+    title = _TITLE.search(text)
+    words = html.unescape(title.group(1) if title else _TAG.sub(" ", text))
+    return " ".join(words.split())
+
+
 def _quoted(body: bytes, *, discreet: bool) -> str:
     if discreet:
         return ""
-    text = body.decode("utf-8", errors="replace")
+    text = _plain(body.decode("utf-8", errors="replace"))
     return text if len(text) <= MESSAGE_CHARACTERS else f"{text[:MESSAGE_CHARACTERS]}..."
 
 

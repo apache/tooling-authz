@@ -194,6 +194,32 @@ async def test_a_5xx_or_3xx_is_unavailable_with_the_body_as_its_message(service,
     assert str(raised.value) == "committee-info.txt cannot be read"
 
 
+APACHE_503 = (
+    '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n<html><head>\n<title>503 Service Unavailable</title>\n'
+    "</head><body>\n<h1>Service Unavailable</h1>\n<p>The server is temporarily unable to service your\nrequest "
+    "due to maintenance downtime or capacity\nproblems. Please try again later.</p>\n</body></html>\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        (APACHE_503, "503 Service Unavailable"),
+        ("<html><body><h1>Bad&nbsp;gateway</h1>\n<p>try   later</p></body></html>", "Bad gateway try later"),
+        ("not <b>html</b>: committee-info.txt cannot be read", "not <b>html</b>: committee-info.txt cannot be read"),
+    ],
+    ids=["a proxy's page is its title", "a page with no title is its text", "a body that is not a page is as it was"],
+)
+async def test_a_message_quotes_the_words_of_an_html_page(service, body: str, said: str) -> None:
+    """A proxy answers 503 with a page while the service behind it starts; a log holds its title, not its markup."""
+    url, _ = service
+
+    with pytest.raises(UnavailableError) as raised:
+        await Remote(url).get("api", "answer", "503", params={"body": body, "type": "text/html"})
+
+    assert str(raised.value) == said
+
+
 async def test_an_error_with_no_body_says_its_status(service) -> None:
     url, _ = service
 
@@ -212,17 +238,17 @@ async def test_a_message_quotes_only_the_start_of_a_body_that_does_not_end(servi
 
 
 @pytest.mark.parametrize(
-    "body",
-    ["<html>down</html>", ""],
+    ("body", "quoted"),
+    [("<html>down</html>", "down"), ("", "")],
     ids=["a proxy's error page in front of the service", "no body, which no route answers with a 2xx"],
 )
-async def test_a_body_that_does_not_parse_is_unavailable(service, body: str) -> None:
+async def test_a_body_that_does_not_parse_is_unavailable(service, body: str, quoted: str) -> None:
     url, _ = service
 
-    with pytest.raises(UnavailableError, match=rf"^answered 200 with a body that is not JSON(: {body})?$") as raised:
+    with pytest.raises(UnavailableError) as raised:
         await Remote(url).get("api", "answer", "200", params={"body": body, "type": "text/html"})
 
-    assert body in str(raised.value)
+    assert str(raised.value) == "answered 200 with a body that is not JSON" + (f": {quoted}" if quoted else "")
 
 
 async def test_a_redirect_is_not_followed(service) -> None:
