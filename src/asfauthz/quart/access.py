@@ -41,6 +41,7 @@ from .session import UserSession, get_dropped_roles
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Collection, Coroutine, Sequence
+    from typing import NoReturn
 
     from asfauthz.roles import Roles
 
@@ -121,6 +122,18 @@ def role_refusal(roles: Sequence[Role], to: str) -> str:
     return f"Only users with role {listed} can {to}"
 
 
+NOT_READ = "Who holds this role has not been read yet: try again in a minute"
+"""What a 503 says where the source gave no words."""
+
+
+def refuse(reader: Reader, wanted: Sequence[Role], to: str) -> NoReturn:
+    """Refuse `reader`, who holds none of `wanted`: 403 naming the roles - or 503 with the source's own words, where it
+    has not read yet who holds one of them (`Holding.unread`), which does not say that they may not."""
+    if (said := reader.roles.unread(reader.uid, wanted)) is not None:
+        quart.abort(503, description=said or NOT_READ)
+    quart.abort(403, description=role_refusal(wanted, to))
+
+
 def require_role[**P, R](
     *wanted: Role, to: str, callers: Collection[str] = ()
 ) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Coroutine[Any, Any, R]]]:
@@ -149,7 +162,7 @@ def require_role[**P, R](
                 return await func(*args, **kwargs)
             reader = await reader_or_abort()
             if not reader.roles.holds_any(reader.uid, wanted):
-                quart.abort(403, description=role_refusal(wanted, to))
+                refuse(reader, wanted, to)
             return await func(*args, **kwargs)
 
         return callable_by(*callers)(wrapper) if callers else wrapper
