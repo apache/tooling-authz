@@ -33,6 +33,8 @@ class Role(enum.StrEnum):
     COMMITTEE_MEMBER = enum.auto()
     PMC_CHAIR = enum.auto()
     SECRETARY = enum.auto()
+    SECRETARIAL_TEAM = enum.auto()
+    """The members appointed to help the Secretary. Only Secretary records asks for it."""
     OFFICER = enum.auto()
     PRESIDENT = enum.auto()
     DIRECTOR = enum.auto()

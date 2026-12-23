@@ -126,6 +126,7 @@ def test_the_values_of_the_roles_are_those_services_store() -> None:
         "committee_member",
         "pmc_chair",
         "secretary",
+        "secretarial_team",
         "officer",
         "president",
         "director",
