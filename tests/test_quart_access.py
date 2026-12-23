@@ -86,6 +86,16 @@ async def test_a_role_not_read_yet_is_a_503_only_where_the_check_asks_for_it(
     assert answer.status_code == status
 
 
+async def test_a_503_without_words_of_the_source_says_a_default(app: QuartApp) -> None:
+    client = app.test_client()
+    await sign_in(client, app, "unread-silent")
+
+    answer = await client.get("/api/t/secretary")
+
+    assert answer.status_code == 503
+    assert access.NOT_READ in html.unescape(await answer.get_data(as_text=True))
+
+
 async def test_a_503_says_what_the_source_says(app: QuartApp) -> None:
     client = app.test_client()
     await sign_in(client, app, "unread")

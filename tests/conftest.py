@@ -87,6 +87,7 @@ HOLDINGS = {
     "unread": Holding(unread={Role.SECRETARY: UNREAD}),
     "unread-director": Holding(unread={Role.DIRECTOR: "Directors are not read yet"}),
     "unread-held": Holding(roles=frozenset({Role.SECRETARY}), unread={Role.SECRETARY: UNREAD}),
+    "unread-silent": Holding(unread={Role.SECRETARY: ""}),
 }
 """Who holds what: the Secretary, a member, and an admin who assumes the Secretary's role; somebody for whom who holds
 the Secretary's role is not read yet, one for whom who sits on the board is, and a Secretary of an earlier reading, for

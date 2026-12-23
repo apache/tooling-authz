@@ -140,6 +140,8 @@ def test_a_role_not_read_yet_is_told_to_the_one_who_asks_for_it() -> None:
     roles = Roles(Holdings({"jane": Holding(unread={Role.DIRECTOR: said})}))
 
     assert roles.unread("jane", [Role.SECRETARY, Role.DIRECTOR]) == said
+    twice = Roles(Holdings({"jane": Holding(unread={Role.SECRETARY: "the Secretary", Role.DIRECTOR: "the board"})}))
+    assert twice.unread("jane", [Role.DIRECTOR, Role.SECRETARY]) == "the board", "the first asked for is told"
     assert roles.unread("jane", [Role.SECRETARY]) is None, "a role that is read is a refusal"
     assert roles.unread("nobody", [Role.DIRECTOR]) is None, "an unknown uid is none of its business"
 
@@ -149,3 +151,9 @@ def test_a_dropped_role_is_not_one_that_is_not_read_yet() -> None:
 
     assert roles.without({Role.DIRECTOR}).unread("jane", [Role.DIRECTOR]) is None
     assert roles.unread("jane", [Role.DIRECTOR]) == "not read", "the view it was dropped for is a new one"
+
+
+def test_a_holding_is_hashable_whether_or_not_it_has_roles_not_read_yet() -> None:
+    """A service may keep a `Holding` as a key or in a set, or hand one to a cache."""
+    assert hash(Holding()) == hash(Holding(unread={Role.DIRECTOR: "not read"}))
+    assert {Holding(roles=frozenset({Role.SECRETARY})): 1}[Holding(roles=frozenset({Role.SECRETARY}))] == 1

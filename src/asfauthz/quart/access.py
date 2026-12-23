@@ -122,11 +122,15 @@ def role_refusal(roles: Sequence[Role], to: str) -> str:
     return f"Only users with role {listed} can {to}"
 
 
+NOT_READ = "Who holds this role has not been read yet: try again in a minute"
+"""What a 503 says where the source gave no words."""
+
+
 def refuse(reader: Reader, wanted: Sequence[Role], to: str) -> NoReturn:
     """Refuse `reader`, who holds none of `wanted`: 403 naming the roles - or 503 with the source's own words, where it
     has not read yet who holds one of them (`Holding.unread`), which does not say that they may not."""
     if (said := reader.roles.unread(reader.uid, wanted)) is not None:
-        quart.abort(503, description=said)
+        quart.abort(503, description=said or NOT_READ)
     quart.abort(403, description=role_refusal(wanted, to))
 
 

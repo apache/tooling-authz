@@ -48,11 +48,14 @@ class Holding:
     Roster service gives its chair no rights over it, since one changes by resolution and the other
     by the President."""
 
-    unread: Mapping[Role, str] = dataclasses.field(default_factory=_nothing_unread)
+    unread: Mapping[Role, str] = dataclasses.field(default_factory=_nothing_unread, hash=False)
     """Roles whose holders the source has not read yet, each with what to tell somebody who is refused for lack of
     it. A source that reads who holds a role from another service, at startup, has nobody to name until the first
     reading: a check that asks for such a role, of somebody who holds none it asks for, is not a refusal. It cannot
-    say yet, which is not that they may not (`Roles.unread`, and 503 in `asfauthz.quart.access.refuse`)."""
+    say yet, which is not that they may not (`Roles.unread`, and 503 in `asfauthz.quart.access.refuse`). The words
+    are shown to the person as they are, so they carry nothing about anybody; where a check asks for two roles that
+    are not read, the first it asked for is the one told; an empty text is a default one. Not part of the hash,
+    which a mapping would break: a `Holding` is a key or a set member as it was."""
 
     def without(self, dropped: Iterable[Role]) -> Holding:
         """This holding less the roles a session dropped, from all three kinds. The chairs stay: a
