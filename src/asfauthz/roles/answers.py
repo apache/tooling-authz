@@ -65,6 +65,14 @@ class Roles:
     def holds_any(self, uid: str, roles: Iterable[Role]) -> bool:
         return any(self.holds(uid, role) for role in roles)
 
+    def unread(self, uid: str, roles: Iterable[Role]) -> str | None:
+        """What to tell `uid`, who holds none of `roles`, where the source has not read who holds one of them yet
+        (`Holding.unread`); None where it has - a refusal - or does not know the uid."""
+        holding = self._holding(uid)
+        if holding is None:
+            return None
+        return next((holding.unread[role] for role in roles if role in holding.unread), None)
+
     def is_secretary(self, uid: str) -> bool:
         return self.holds(uid, Role.SECRETARY)
 

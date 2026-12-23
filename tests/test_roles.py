@@ -133,3 +133,19 @@ def test_the_values_of_the_roles_are_those_services_store() -> None:
         "board_chair",
         "admin",
     ]
+
+
+def test_a_role_not_read_yet_is_told_to_the_one_who_asks_for_it() -> None:
+    said = "Who sits on the board has not been read yet"
+    roles = Roles(Holdings({"jane": Holding(unread={Role.DIRECTOR: said})}))
+
+    assert roles.unread("jane", [Role.SECRETARY, Role.DIRECTOR]) == said
+    assert roles.unread("jane", [Role.SECRETARY]) is None, "a role that is read is a refusal"
+    assert roles.unread("nobody", [Role.DIRECTOR]) is None, "an unknown uid is none of its business"
+
+
+def test_a_dropped_role_is_not_one_that_is_not_read_yet() -> None:
+    roles = Roles(Holdings({"jane": Holding(unread={Role.DIRECTOR: "not read"})}))
+
+    assert roles.without({Role.DIRECTOR}).unread("jane", [Role.DIRECTOR]) is None
+    assert roles.unread("jane", [Role.DIRECTOR]) == "not read", "the view it was dropped for is a new one"

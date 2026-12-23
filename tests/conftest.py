@@ -78,12 +78,19 @@ class Holdings:
         return self._holdings.get(uid)
 
 
+UNREAD = "Who holds the Secretary's role has not been read yet: try again in a minute"
+
 HOLDINGS = {
     "sec": Holding(roles=frozenset({Role.ASF_MEMBER, Role.SECRETARY})),
     "member": Holding(roles=frozenset({Role.ASF_MEMBER})),
     "admin": Holding(assumed=frozenset({Role.SECRETARY})),
+    "unread": Holding(unread={Role.SECRETARY: UNREAD}),
+    "unread-director": Holding(unread={Role.DIRECTOR: "Directors are not read yet"}),
+    "unread-held": Holding(roles=frozenset({Role.SECRETARY}), unread={Role.SECRETARY: UNREAD}),
 }
-"""Who holds what: the Secretary, a member, and an admin who assumes the Secretary's role. Any other uid is unknown."""
+"""Who holds what: the Secretary, a member, and an admin who assumes the Secretary's role; somebody for whom who holds
+the Secretary's role is not read yet, one for whom who sits on the board is, and a Secretary of an earlier reading, for
+whom it is not read again yet. Any other uid is unknown."""
 
 
 # The routes the tests ask, on the library's own blueprint. Added once, at import: a blueprint takes no route once an
